@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The name of the Worker. README.md gives the steps to rename a project (D-06).
+  "name": "morning-fire",
+  "main": "src/index.js",
+  // The newest date that durable-events tested. For this date, nodejs_compat is on by default (D-75).
+  "compatibility_date": "2026-11-01",
+  // Workers Logs is on. Traces stay off. README.md shows how to enable traces (D-77).
+  "observability": {
+    "enabled": true,
+  },
+  // The Worker runs first only for /api/*. For other paths, the Worker runs only if no file in public/ matches (D-78).
+  // The Vite plugin sets assets.directory.
+  "assets": {
+    "run_worker_first": ["/api/*"],
+  },
+  // The cron trigger delivers the stopped deliveries again (D-79).
+  "triggers": {
+    "crons": ["*/5 * * * *"],
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "EVENT_STORE", "class_name": "EventStore" },
+      { "name": "USERS_READ_MODEL", "class_name": "UsersReadModel" },
+    ],
+  },
+  // Each Durable Object class of the Worker (D-61). Add a new class here, in "bindings", and as an export of src/index.js.
+  "exports": {
+    "EventStore": { "type": "durable-object", "storage": "sqlite" },
+    "UsersReadModel": { "type": "durable-object", "storage": "sqlite" },
+  },
+}

@@ -1,0 +1,4 @@
+# `wrangler types` writes this file (D-81). The layout of this file is not the Prettier layout.
+worker-configuration.d.ts
+# npm writes this file.
+package-lock.json

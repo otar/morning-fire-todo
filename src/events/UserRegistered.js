@@ -1,0 +1,8 @@
+// A user registered. The class name is stored data. To rename the class, add the old name to
+// `static formerNames` (D-50). The constructor has one parameter: an object with named fields (D-38).
+export default class UserRegistered {
+  /** @param {{ email: string }} fields */
+  constructor({ email }) {
+    this.email = email;
+  }
+}

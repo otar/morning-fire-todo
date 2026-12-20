@@ -38,20 +38,4 @@ describe('UsersReadModel', () => {
 
     expect(await stub.getUser(userUlid)).toEqual({ ulid: userUlid, email: 'b@example.com' });
   });
-
-  it('lists the users in pages, in ULID order', async () => {
-    const stub = newReadModel();
-    const ulids = [ulid(), ulid(), ulid()].sort();
-    for (const userUlid of ulids) {
-      await stub.addUser({ ulid: userUlid, email: `${userUlid}@example.com`, version: 1 });
-    }
-
-    const first = await stub.listUsers({ limit: 2 });
-    const second = await stub.listUsers({ limit: 2, after: first.next });
-
-    expect(first.users.map((user) => user.ulid)).toEqual(ulids.slice(0, 2));
-    expect(first.next).toBe(ulids[1]);
-    expect(second.users.map((user) => user.ulid)).toEqual(ulids.slice(2));
-    expect(second.next).toBeNull();
-  });
 });

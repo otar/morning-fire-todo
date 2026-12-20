@@ -1,12 +1,13 @@
 {
-  "name": "morning-fire",
+  "name": "morning-fire-todo",
   "version": "0.0.0",
   "private": true,
-  "description": "A starter kit for Cloudflare Workers in JavaScript, with itty-router, Zeg, zod, durable-events, and durable-migrations.",
+  "description": "A todo app on one Cloudflare Worker, with HTML pages for people and a JSON API with tokens. It starts from the morning-fire starter kit.",
   "license": "MIT",
   "type": "module",
   "imports": {
-    "#/*": "./src/*"
+    "#/*": "./src/*",
+    "#test/*": "./test/*"
   },
   "engines": {
     "node": "^24.14.0 || >=26.0.0"

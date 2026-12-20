@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // The name of the Worker. README.md gives the steps to rename a project (D-06).
-  "name": "morning-fire",
+  "name": "morning-fire-todo",
   "main": "src/index.js",
   // The newest date that durable-events tested. For this date, nodejs_compat is on by default (D-75).
   "compatibility_date": "2026-11-01",
@@ -22,11 +22,15 @@
     "bindings": [
       { "name": "EVENT_STORE", "class_name": "EventStore" },
       { "name": "USERS_READ_MODEL", "class_name": "UsersReadModel" },
+      { "name": "TODOS_READ_MODEL", "class_name": "TodosReadModel" },
+      { "name": "AUTH_STORE", "class_name": "AuthStore" },
     ],
   },
   // Each Durable Object class of the Worker (D-61). Add a new class here, in "bindings", and as an export of src/index.js.
   "exports": {
     "EventStore": { "type": "durable-object", "storage": "sqlite" },
     "UsersReadModel": { "type": "durable-object", "storage": "sqlite" },
+    "TodosReadModel": { "type": "durable-object", "storage": "sqlite" },
+    "AuthStore": { "type": "durable-object", "storage": "sqlite" },
   },
 }

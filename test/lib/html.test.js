@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { html, htmlPage, raw } from '#/lib/html.js';
+import { html, htmlPage, layout, raw, redirect } from '#/lib/html.js';
 
 describe('the HTML helpers', () => {
   it('escapes each value of html`...`, in text and in an attribute', () => {
@@ -56,5 +56,32 @@ describe('the HTML helpers', () => {
 
     expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(page).not.toContain('<script>');
+  });
+
+  // The layout of a user has the links of the app and the form to log out (D-139).
+  it('gives the links of the app, the escaped email address, and the form to log out', () => {
+    const page = String(layout({ email: '<a>@example.com' }, html`<p>Content</p>`));
+
+    expect(page).toContain('<a href="/todos">Todos</a>');
+    expect(page).toContain('<a href="/account">&lt;a&gt;@example.com</a>');
+    expect(page).toContain('<form method="post" action="/logout">');
+    expect(page).toContain('<main><p>Content</p></main>');
+    expect(page).not.toContain('href="/login"');
+  });
+
+  it('gives the links to log in and to sign up without a user', () => {
+    const page = String(layout(null, html`<p>Content</p>`));
+
+    expect(page).toContain('<a href="/login">Log in</a>');
+    expect(page).toContain('<a href="/signup">Sign up</a>');
+    expect(page).not.toContain('action="/logout"');
+  });
+
+  it('returns a redirect with status 303 and more headers', () => {
+    const response = redirect('/todos', { 'set-cookie': 'session=x' });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/todos');
+    expect(response.headers.get('set-cookie')).toBe('session=x');
   });
 });

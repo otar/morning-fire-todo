@@ -1,8 +1,15 @@
-# morning-fire
+# morning-fire-todo
 
-morning-fire is a starter kit for one Cloudflare Worker in JavaScript. It contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature (D-45). The section [API](#api) gives its routes.
+morning-fire-todo is a simple todo app on one Cloudflare Worker. People use HTML pages with forms. The pages have no script. Programs use a JSON API under `/api` with an API token. The app starts from the morning-fire starter kit (D-01, D-06).
 
-The kit uses these libraries and tools (D-02):
+The app has these features (D-136 to D-140):
+
+- Sign up, log in, and log out with an email address and a password.
+- Add a todo, list the todos, change the title of a todo, mark a todo as done or as not done, and delete a todo. Each of these features is on the web pages and on the API.
+- One API token for each person. The account page creates a new API token, and it revokes the API token.
+- One layout for all pages, with a light and a dark color scheme.
+
+The app uses these libraries and tools (D-02):
 
 - Vite with `@cloudflare/vite-plugin`: the dev server and the build.
 - itty-router: the API routes under `/api`, and the web routes outside `/api`.
@@ -13,17 +20,17 @@ The kit uses these libraries and tools (D-02):
 
 All source files and test files are JavaScript files. TypeScript only does a type check of the JavaScript (D-03, D-80).
 
-This file is for people (D-110). `AGENTS.md` and the recipe files in `docs/recipes/` are for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit (D-116). An ID in parentheses, for example (D-45), refers to a decision in that file.
+This file is for people (D-110). `AGENTS.md` and the recipe files in `docs/recipes/` are for coding agents (D-111). `CLAUDE.md` imports `AGENTS.md` for Claude Code (D-115). `docs/decisions.md` gives the decisions of the kit and of the project (D-116). An ID in parentheses, for example (D-137), refers to a decision in that file.
 
 ## Quick start
 
 You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contains `24`.
 
-1. Make a project from the kit (D-06). To use the template, click "Use this template" on the GitHub page of `otar/morning-fire`. Then clone your new repository. To use `git clone`, clone the kit:
+1. Clone the repository of the project (D-06):
 
    ```sh
-   git clone https://github.com/otar/morning-fire.git my-project
-   cd my-project
+   git clone https://github.com/otar/morning-fire-todo.git
+   cd morning-fire-todo
    ```
 
 2. Install the dependencies:
@@ -38,43 +45,36 @@ You need Node.js `^24.14.0 || >=26.0.0` and npm (D-14). The file `.nvmrc` contai
    npm run dev
    ```
 
-4. In a second terminal, register a user. The Worker makes the ULID of the new user (D-34).
+4. In a browser, open `http://localhost:5173/`. Without a session, the app shows the page to log in (D-138).
+
+5. Click "Sign up". Give an email address and a password of 8 characters or more. Then log in with the same values. The app shows the page of your todos.
+
+6. Add a todo. Then use the buttons "Done", "Reopen", and "Delete", and the link "Edit".
+
+7. To use the API, open the account page: click your email address in the header. Click "Create API token", and copy the token. The page shows the token only one time (D-137).
+
+8. In a second terminal, add a todo with the API. Replace `<token>` with your API token:
 
    ```sh
-   curl -i -X POST http://localhost:5173/api/users \
+   curl -i -X POST http://localhost:5173/api/todos \
+     -H 'authorization: Bearer <token>' \
      -H 'content-type: application/json' \
-     -d '{"email":"a@example.com"}'
+     -d '{"title":"Buy milk"}'
    ```
 
-   The response gets status 201 and a body with the ULID of the new user, for example `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456"}`. In the next steps, replace `01KBY8Z3J5R7T9VWXYZ0123456` with the ULID of your response.
+   The response gets status 201 and a body with the ULID of the new todo, for example `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456"}`.
 
-5. Change the email address of the user:
+9. List your todos:
 
    ```sh
-   curl -i -X PUT http://localhost:5173/api/users/01KBY8Z3J5R7T9VWXYZ0123456/email \
-     -H 'content-type: application/json' \
-     -d '{"email":"b@example.com"}'
+   curl -i http://localhost:5173/api/todos -H 'authorization: Bearer <token>'
    ```
 
-   The response gets status 204 and has no body.
+   The response gets status 200 and a body with your todos, for example `{"todos":[{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","title":"Buy milk","done":false}],"next":null}`. The section [API](#api) gives all routes.
 
-6. Get the user:
+The session cookie has the attribute `Secure` (D-137). Chrome keeps such a cookie on `http://localhost`. If your browser does not keep it, the app shows the page to log in again after each log-in. Then use Chrome for the dev server.
 
-   ```sh
-   curl -i http://localhost:5173/api/users/01KBY8Z3J5R7T9VWXYZ0123456
-   ```
-
-   The response gets status 200 and the body `{"ulid":"01KBY8Z3J5R7T9VWXYZ0123456","email":"b@example.com"}`.
-
-7. In a browser, open the web page of the user:
-
-   ```text
-   http://localhost:5173/users/01KBY8Z3J5R7T9VWXYZ0123456
-   ```
-
-   The page shows the email address of the user (D-45).
-
-The page `http://localhost:5173/` refers to the section [API](#api) (D-78). The dev server keeps its data in `.wrangler/` between two starts. Thus, if you do step 4 again after a restart, the first user stays, and the Worker makes a second user with a new ULID (D-36).
+The dev server keeps its data in `.wrangler/` between two starts. Thus your account and your todos stay after a restart.
 
 ## Scripts
 
@@ -121,31 +121,31 @@ The files in `src/http/` are the routers, the routes, and the controllers (D-40,
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
 - A controller validates the input, makes a message, and calls `command()` or `query()`, not both (D-21, D-135). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
-- An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
+- An API controller returns JSON. A web controller makes the body of the page with the tag `html`, puts it into `layout()`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-139). After a change, a web controller returns `redirect()` with status 303 (D-136). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
 - `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options` (D-128).
 - A controller catches no error. The function in the option `catch` of the API router and of the web router changes each error into a response (D-40). An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
 - A `ConsumerError` is the exception. For this error, the function in the option `catch` of the router returns a response with status 202 (D-44). This response is not a problem response and not an error page.
+- The authentication guard `src/http/guards/authentication.js` runs before each route. See [Authentication](#authentication).
 
-The flow of a write and a read in the example (D-27):
+The flow of a write and a read of a todo (D-27):
 
 ```text
-POST /api/users
-  -> itty-router: router.js -> API router -> registerUserController
+POST /api/todos
+  -> itty-router: router.js -> API router -> authenticationGuard -> addTodoController
   -> zod validates the body
-  -> ulid() makes the ULID of the new user (D-34)
-  -> command(new RegisterUser({ userUlid, email }))
+  -> ulid() makes the ULID of the new todo (D-34)
+  -> command(new AddTodo({ todoUlid, userUlid, title }))
   -> Zeg middleware: logDispatch, background, traceDispatch
-  -> RegisterUserHandler: UserAggregateRoot.start(userUlid), then register(email), then save()
-       -> EventStore (Durable Object of durable-events) stores UserRegistered
+  -> AddTodoHandler: TodoAggregateRoot.start(todoUlid), then add(userUlid, title), then save()
+       -> EventStore (Durable Object of durable-events) stores TodoAdded
        -> the consumers run in the same request:
-            projections/UsersProjection   -> UsersReadModel (Durable Object with durable-migrations)
-            reactors/WelcomeEmailReactor  -> command(new SendWelcomeEmail({ ... }))
+            projections/TodosProjection   -> TodosReadModel (Durable Object with durable-migrations)
   -> 201 { "ulid": "..." }
 
-GET /api/users/:ulid
-  -> itty-router: router.js -> API router -> getUserController
-  -> query(new GetUser({ userUlid })) -> GetUserHandler -> UsersReadModel.getUser()
-  -> 200 { "ulid": "...", "email": "..." }
+GET /api/todos/:ulid
+  -> itty-router: router.js -> API router -> authenticationGuard -> getTodoController
+  -> query(new GetTodo({ todoUlid, userUlid })) -> GetTodoHandler -> TodosReadModel.getTodo()
+  -> 200 { "ulid": "...", "title": "...", "done": false }
 ```
 
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
@@ -164,12 +164,14 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 
 The self-test files in `lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
 
-A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
+The project added the rows of the store and of the authentication guard (D-137). A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
 
 The Worker has these Durable Object classes (D-61):
 
 - `EventStore` of durable-events, with the binding `EVENT_STORE`.
 - The read-model class `UsersReadModel`, with the binding `USERS_READ_MODEL`.
+- The read-model class `TodosReadModel`, with the binding `TODOS_READ_MODEL` (D-140).
+- The store `AuthStore`, with the binding `AUTH_STORE` (D-137).
 
 A cron trigger calls `scheduled()` every 5 minutes. `scheduled()` calls `redeliver()` for the stopped deliveries. If `stats()` shows stopped deliveries, `scheduled()` writes a warning (D-79).
 
@@ -183,6 +185,22 @@ The docs of the libraries:
 | durable-events | `node_modules/durable-events/README.md` | [README.md](https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md) |
 | durable-migrations | `node_modules/durable-migrations/README.md` | [README.md](https://github.com/otar/durable-migrations/blob/46b6820d127bb3f5f4c358eb9e130e0861d29b81/README.md) |
 
+## Authentication
+
+The web pages and the API use different credentials (D-137):
+
+- On the web, a person logs in with an email address and a password. The response sets the session cookie. A session expires after 30 days. "Log out" ends the session.
+- On the API, each request needs the header `Authorization: Bearer <token>`. The account page creates an API token. Each person has at most one API token. A new API token replaces the old API token. "Revoke API token" deletes it.
+- The API does not read the session cookie, and the web pages do not read the header `Authorization`.
+
+The authentication guard `src/http/guards/authentication.js` runs before each route of the API router and of the web router (D-135). It refuses each request by default. The public routes are `GET /signup`, `POST /signup`, `GET /login`, and `POST /login`.
+
+- An API request without a valid API token gets a problem response with status 401, the code `UNAUTHENTICATED`, and the header `WWW-Authenticate: Bearer` (D-138).
+- A web request without a valid session gets status 303 to `/login` (D-138).
+- The guard refuses a web request with a method other than `GET` and `HEAD` if the header `Origin` gives another origin. The cookie attribute `SameSite=Lax` also stops a form of another site in a usual browser (D-137).
+
+The store `AuthStore` keeps the password hashes, the sessions, and the API tokens (D-137). These values are not in an event, because the event store cannot change or erase a value of an event. A password hash is PBKDF2 with SHA-256, 100000 iterations, and a random salt. For each token, the store keeps only its SHA-256 hash. The table `accounts` makes each email address unique, without regard to the case of the letters. A second sign-up with the same email address gets status 409.
+
 ## Folder layout
 
 The folders are by kind. `src/http/` and `src/consumers/` have one subfolder for each kind (D-120):
@@ -193,6 +211,7 @@ src/
   index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
   http/
     router.js         the routers, the problem responses, and the error pages
+    guards/           authentication.js: the authentication guard
     routes/           api.js and web.js: the lists of the routes
     controllers/      api/ and web/: the controllers of each aggregate type
   commands/           Zeg pairs only: X.js and XHandler.js
@@ -203,9 +222,10 @@ src/
     projections/      the consumers that write a read model
     reactors/         the consumers that dispatch a follow-up command
   read-models/        X.js for each read-model class
+  stores/             AuthStore.js: the store of the authentication
   middleware/         Zeg middleware functions
-  lib/                html.js: the HTML helpers
-test/                 the same folders as src/
+  lib/                html.js: the HTML helpers and the layout; auth.js: the authentication helpers
+test/                 the same folders as src/, and session.js: the helper of the route tests
 lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
 docs/decisions.md     the decisions of the kit
 docs/recipes/         the recipe files that AGENTS.md lists
@@ -219,30 +239,59 @@ The field `imports` of `package.json` gives the import aliases, and it is their 
 - A relative import with `./` is only for a file in the same folder.
 - ESLint forbids an import that starts with `../`, and an import of the form `./folder/file.js` (D-84).
 - The patterns of `import.meta.glob` stay relative (D-123).
-- The field `imports` has one entry: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry.
+- The field `imports` has two entries: `"#/*": "./src/*"` and `"#test/*": "./test/*"`. A new folder in `src/` needs no new entry. The route tests import the helper `test/session.js` with `#test/session.js` (D-141).
 - Node.js accepts an import that starts with `#/` only from versions 24.14.0 and 25.4.0. Thus the range of `engines.node` starts at 24.14.0 (D-14).
 
 ## API
 
-The API is under `/api`. The bodies of the requests and of the responses of the API are JSON. A web route has a path outside `/api`, and it returns an HTML page (D-40). The example has these routes (D-45):
+The API is under `/api`. The bodies of the requests and of the responses of the API are JSON. Each API route needs an API token (D-137). A web route has a path outside `/api`, and it returns an HTML page or a redirect (D-40, D-136).
+
+The API routes (D-140):
 
 | Route | Input | Message | Success |
 | --- | --- | --- | --- |
-| `POST /api/users` | body `{ email }` | `RegisterUser` | 201 `{ ulid }` |
-| `PUT /api/users/:ulid/email` | path `ulid`, body `{ email }` | `ChangeUserEmail` | 204 |
-| `GET /api/users/:ulid` | path `ulid` | `GetUser` | 200 `{ ulid, email }` |
-| `GET /api/users` | query `limit`, `after` | `ListUsers` | 200 `{ users, next }` |
-| `GET /users/:ulid` | path `ulid` | `GetUser` | 200, an HTML page with the email address |
+| `GET /api/todos` | query `limit`, `after` | `ListTodos` | 200 `{ todos, next }` |
+| `POST /api/todos` | body `{ title }` | `AddTodo` | 201 `{ ulid }` |
+| `GET /api/todos/:ulid` | path `ulid` | `GetTodo` | 200 `{ ulid, title, done }` |
+| `PUT /api/todos/:ulid/title` | path `ulid`, body `{ title }` | `RenameTodo` | 204 |
+| `POST /api/todos/:ulid/complete` | path `ulid` | `CompleteTodo` | 204 |
+| `POST /api/todos/:ulid/reopen` | path `ulid` | `ReopenTodo` | 204 |
+| `DELETE /api/todos/:ulid` | path `ulid` | `DeleteTodo` | 204 |
 
-- `POST /api/users`: the Worker makes the ULID of the new user, and the response contains it (D-34). The Worker ignores a field `ulid` in the body. A repeated request makes a second user with a new ULID (D-36). After a response with status 202, the event store contains the user. Thus do not send the request again (D-36, D-44).
-- `GET /api/users`: the users come in ULID order. `limit` is 20 by default and 100 at most. `after` is the ULID of the last user of the earlier page. `next` is the ULID of the last user, or `null` on the last page (D-46).
-- `GET /users/:ulid`: the web page of the user, with the email address. Each error of this route gets an error page with the status, not a problem response (D-42). A web route cannot use the path of a file in `public/`, for example `/` (D-45, D-78).
+The web routes (D-136, D-137):
+
+| Route | Input | Message | Success |
+| --- | --- | --- | --- |
+| `GET /` | none | none | 303 to `/todos` |
+| `GET /signup` | none | none | 200, the form to sign up |
+| `POST /signup` | form `email`, `password` | `RegisterUser` | 303 to `/login?registered=1` |
+| `GET /login` | query `registered` | none | 200, the form to log in |
+| `POST /login` | form `email`, `password` | `StartSession` | 303 to `/todos`, with the session cookie |
+| `POST /logout` | none | `EndSession` | 303 to `/login`, and the response deletes the cookie |
+| `GET /account` | none | `GetUser` | 200, the account page |
+| `POST /account/api-token` | none | `CreateApiToken` | 200, a page with the new API token |
+| `POST /account/api-token/revoke` | none | `RevokeApiToken` | 303 to `/account` |
+| `GET /todos` | query `limit`, `after` | `ListTodos` | 200, the page of the todos |
+| `POST /todos` | form `title` | `AddTodo` | 303 to `/todos` |
+| `GET /todos/:ulid/edit` | path `ulid` | `GetTodo` | 200, the form to change the title |
+| `POST /todos/:ulid/title` | path `ulid`, form `title` | `RenameTodo` | 303 to `/todos` |
+| `POST /todos/:ulid/complete` | path `ulid` | `CompleteTodo` | 303 to `/todos` |
+| `POST /todos/:ulid/reopen` | path `ulid` | `ReopenTodo` | 303 to `/todos` |
+| `POST /todos/:ulid/delete` | path `ulid` | `DeleteTodo` | 303 to `/todos` |
+
+- A person can read and change only the todos of that person. A todo of another person gets status 404, the same as an unknown todo (D-140).
+- A title has 1 to 200 characters. The Worker removes the spaces at the two ends of a title first.
+- `POST /api/todos` and `POST /todos`: the Worker makes the ULID of the new todo (D-34). A repeated request makes a second todo (D-36). After a response with status 202, the event store contains the todo. Thus do not send the request again (D-36, D-44).
+- `GET /api/todos` and `GET /todos`: the todos come in ULID order, that is, in the order in which you added them. `limit` is 20 by default and 100 at most. `after` is the ULID of the last todo of the earlier page. `next` is the ULID of the last todo, or `null` on the last page (D-46). The web page has the links "Next page" and "First page".
+- `POST /account/api-token` shows the new API token one time. The page has the header `cache-control: no-store` (D-136, D-137).
+- An HTML form cannot send `PUT` or `DELETE`. Thus each web route for a change uses `POST` and a path for its action (D-136).
+- Each error of a web route gets an error page with the status, in the layout of the pages (D-42, D-139). The error page of status 400 gives each field that is not valid.
 - A ULID in the path that is not valid gets status 404 (D-35). If the body of the same request is not valid, the response gets status 400, not status 404. The reason: the controller validates the body before the handler loads the aggregate.
-- If a consumer fails after a write, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response.
+- If a consumer fails after a write, the response gets status 202 with the body `{ ulid }` (D-44, D-49). The field `ulid` is the ULID of the aggregate. The body is always `{ ulid }`, also if the normal body of the route has more fields. This response is not a problem response. On the web, the response is a page with status 202.
 - Status 202 has two meanings, and the response does not show the difference (D-44). Thus the rule depends on the route:
-  - If the route stores events, the event store contains the events. Do not send the request again. Examples are the routes `POST /api/users` and `PUT /api/users/:ulid/email`.
+  - If the route stores events, the event store contains the events. Do not send the request again. Examples are the routes `POST /api/todos` and `PUT /api/todos/:ulid/title`.
   - If the route erases data with `forget()`, send the request again. Nothing repeats `forget()` (D-73).
-- Each HTML page and each error page of the Worker has two headers (D-128): `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. Thus put CSS and scripts in files in `public/`. To permit more sources, change the constant of the headers in `src/lib/html.js`. The JSON responses and the static assets, for example `public/index.html`, do not get these two headers (D-78).
+- Each HTML page and each error page of the Worker has two headers (D-128): `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. Thus put CSS and scripts in files in `public/`. To permit more sources, change the constant of the headers in `src/lib/html.js`. The JSON responses and the static assets, for example `public/styles.css`, do not get these two headers (D-78).
 
 #### Problem responses
 
@@ -261,7 +310,7 @@ The members of a problem response:
 | `code` | A code for the cause of the error. The third column of the next table gives each value. |
 | `errors` | Only for the code `VALIDATION`: the zod issues, each with `path`, `code`, and `message`. |
 
-For example, the response for a body with an email address that is not valid:
+For example, the response of `POST /api/todos` for the body `{"title":""}`:
 
 ```json
 {
@@ -270,7 +319,13 @@ For example, the response for a body with an email address that is not valid:
   "status": 400,
   "detail": "The request is not valid.",
   "code": "VALIDATION",
-  "errors": [{ "path": ["email"], "code": "invalid_format", "message": "Invalid email address" }]
+  "errors": [
+    {
+      "path": ["title"],
+      "code": "too_small",
+      "message": "Too small: expected string to have >=1 characters"
+    }
+  ]
 }
 ```
 
@@ -282,6 +337,8 @@ The API router and the web router use the same table. A problem response gets th
 | ------------------------------------------------------ | ------ | ----------------------- |
 | `ConsumerError`                                        | 202    | No member `code` (D-44) |
 | `ZodError`, or a body that is not JSON                 | 400    | `VALIDATION`            |
+| `UNAUTHENTICATED`                                      | 401    | `UNAUTHENTICATED`       |
+| `INVALID_CREDENTIALS`                                  | 401    | `INVALID_CREDENTIALS`   |
 | `NOT_FOUND`, `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH` | 404    | `NOT_FOUND`             |
 | `DOMAIN_RULE`                                          | 409    | `DOMAIN_RULE`           |
 | `ConcurrencyError`                                     | 409    | `CONCURRENCY`           |
@@ -291,14 +348,15 @@ The API router and the web router use the same table. A problem response gets th
 
 - In the first column, each name in capital letters is an error code: the value of the property `code` of the error (D-43).
 - `NOT_FOUND` and `DOMAIN_RULE` are the two error codes of the kit, on a plain Error (D-41). An example is `throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });`. For these two error codes, `detail` is the text of the error. Thus give them only to an error with a text that an end user can read.
+- `UNAUTHENTICATED` and `INVALID_CREDENTIALS` are the two error codes of the project (D-138). For these error codes, `detail` is also the text of the error. Each problem response with status 401 has the header `WWW-Authenticate: Bearer`. On the web, `UNAUTHENTICATED` gives status 303 to `/login`, not an error page. `INVALID_CREDENTIALS` comes only from `POST /login`.
 - The third selector of the constant `BASE_SYNTAX` in `eslint.config.js` contains the list of the error codes of the kit. ESLint refuses an error code that is not in this list, for example `NOT_FUOND` (D-84). The rule `no-restricted-syntax` finds a wrong error code only in the form `Object.assign(new Error('...'), { code: '...' })`. It does not find an error code in a variable. To add an error code, add it to this list.
 - `INVALID_ULID`, `AGGREGATE_TYPE_MISMATCH`, `AGGREGATE_FORGOTTEN`, and `PAYLOAD_TOO_LARGE` are error codes of durable-events (D-43).
 - The third column gives the member `code` of the problem response. The member `code` and the error code are different values. For example, the error code `INVALID_ULID` gives the member `code` `NOT_FOUND` (D-43).
 - The response for a `ConsumerError` is not a problem response and not an error page (D-44). The section [Problem responses](#problem-responses) gives its body.
 - For status 500, the router writes one log line with the fields `name`, `message`, `code`, `stack`, and `cause` of the error (D-72).
 - The expression for these fields throws for a circular `cause`, a BigInt, a thrown Symbol, a thrown function, or a method `toJSON()` that throws (D-72). It also throws if the method `toJSON()` of the thrown value returns `undefined`. Then the kit writes no log line for the error, and the end user gets no response of the kit.
-- An unknown path under `/api` gets a 404 problem response (D-40).
-- A path outside `/api` that matches no file in `public/` and no web route gets a 404 error page (D-40, D-78).
+- With a valid API token, an unknown path under `/api` gets a 404 problem response (D-40). Without a valid API token, it gets status 401.
+- With a valid session, a path outside `/api` that matches no file in `public/` and no web route gets a 404 error page (D-40, D-78). Without a valid session, it gets status 303 to `/login`.
 
 ## Deploy
 
@@ -389,7 +447,7 @@ An admin call is a call of one of these durable-events functions: `stats()`, `li
 - Each admin call is async, and it returns a promise of the result.
 - Each admin call has the options `store` and `binding`. `store` selects another event store instance. `binding` selects another Durable Object binding. By default, the call uses the values of `setupDurableEvents()`.
 - An admin call runs only in the Worker, because it uses the binding `EVENT_STORE`.
-- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use. The kit has no authentication guard. Your authentication guard and a check of the admin role in `src/http/guards/` make sure that only an admin can use the route (D-135).
+- The kit has no admin routes (D-05). Thus, add the call to the code of the Worker. For example, add it to the controller of a route that only an admin can use. The project has an authentication guard (D-137). Add a check of the admin role in `src/http/guards/`. Then only an admin can use the route (D-135).
 - The table `LAYERS` in `eslint.config.js` has no row for admin controllers (D-129, D-135). The row `controller` does not permit an admin call. Thus put the admin controllers in the file `src/http/controllers/api/admin.js`. Then add a row for this file. The steps are below. After you approve the row, a coding agent can do these steps (D-04, D-73).
 - A coding agent does not run an admin call against a deployed Worker, for example in production or in staging. In `vite dev` and in the tests, it can run an admin call (D-04, D-73).
 - If you put an admin call into a controller, catch the `ConsumerError` in the controller. The reason: the router gives status 202 to each `ConsumerError` (D-44). `replay()` and the method `redeliver()` of an aggregate class throw a `ConsumerError`.
@@ -571,7 +629,7 @@ Then Cloudflare keeps the traces of the Worker, and you can query them in the Cl
 
 ### Secrets
 
-The kit needs no secrets (D-93). Use these steps for a secret that a project adds. The field `secrets.required` is part of this recipe (D-93). The example secret is `API_KEY`.
+The project needs no secrets (D-93). The store `AuthStore` keeps the password hashes and the hashes of the tokens (D-137). Use these steps for a secret that a project adds. The field `secrets.required` is part of this recipe (D-93). The example secret is `API_KEY`.
 
 1. In `wrangler.jsonc`, add the name of the secret to the field `secrets`:
 
@@ -666,7 +724,7 @@ The kit has no Wrangler environments (D-93). Local development and production us
 
    `vite build` reads `CLOUDFLARE_ENV`, and writes the configuration of the environment `staging` to `dist/`. Then `wrangler deploy` deploys this configuration.
 
-The staging Worker gets the name of the Worker with the suffix `-staging`, for example `morning-fire-staging`. It is a separate Worker with its own instances of each Durable Object class. Thus it has its own events and its own read models. Without `CLOUDFLARE_ENV`, `npm run deploy` deploys production. `CLOUDFLARE_ENV=staging npm run dev` starts the dev server with the configuration of the environment `staging`.
+The staging Worker gets the name of the Worker with the suffix `-staging`, for example `morning-fire-todo-staging`. It is a separate Worker with its own instances of each Durable Object class. Thus it has its own events and its own read models. Without `CLOUDFLARE_ENV`, `npm run deploy` deploys production. `CLOUDFLARE_ENV=staging npm run dev` starts the dev server with the configuration of the environment `staging`.
 
 To deploy the staging environment from GitHub Actions, add `CLOUDFLARE_ENV: staging` to the `env` of the step `npm run deploy` (see [Deploy from GitHub Actions](#deploy-from-github-actions)).
 
@@ -715,51 +773,16 @@ To update a tool, or `zod`, or `itty-router`, to a new version:
 
 The range of `engines.node` contains only the Node.js versions that Vitest, ESLint, `@eslint/js`, espree, and eslint-scope accept. It also contains only the Node.js versions that accept an import that starts with `#/` (D-14). After an update of one of these packages, compare their `engines` fields with this range.
 
-## Rename a project
+## Limits
 
-A project starts with the name `morning-fire` (D-06). To rename a project:
-
-1. Change the field `name` in `package.json`.
-2. Change the field `name` in `wrangler.jsonc`. This field is the name of the Worker on Cloudflare.
-3. Change the title in `public/index.html`: the elements `title` and `h1`.
-4. Change the title and the first paragraph of `README.md`.
-5. Replace step 1 of [Quick start](#quick-start) with a clone of your repository (D-06):
-
-   ````md
-   1. Clone the repository of the project:
-
-      ```sh
-      git clone <URL of your repository> my-project
-      cd my-project
-      ```
-   ````
-
-6. Find the other places in `README.md` that name `morning-fire`:
-
-   ```sh
-   grep -n morning-fire README.md
-   ```
-
-   Change each place to describe your project. Ignore this section, because step 9 removes it. Do not change the name `morning-fire` in `AGENTS.md` and in `docs/decisions.md`. In these two files, `morning-fire` is the name of the kit, not of the project (D-06, D-116).
-
-7. Write the new name to `package-lock.json` with npm 10 (D-12):
-
-   ```sh
-   npx npm@10 install
-   ```
-
-8. If you used the template, skip this step. If you made the project with `git clone` of the kit, change the remote `origin` to the URL of your repository:
-
-   ```sh
-   git remote set-url origin <URL of your repository>
-   ```
-
-9. Remove this section, "Rename a project", from `README.md`. It describes only the kit (D-06). Then run the check script.
-
-## Limits of the example
-
-- The example does not make email addresses unique across users (D-53). Two users can have the same email address. A unique value across aggregates needs a separate step that reserves the value before an aggregate uses it. This is the reservation pattern.
-- One instance of `UsersReadModel`, with the name `'global'`, keeps all users (D-62). Thus all writes of the projection and all queries of the users go to one instance.
+- The app has no password reset, no check of the email address, no change of the email address or of the password, and no delete of an account.
+- The welcome email is only a log line. The project has no email service (D-58).
+- The log-in has no rate limit, and it does not lock an account after wrong passwords. Before you use the app in production, add a rate limit for `POST /login`, for example a rate limiting rule of Cloudflare.
+- "Log out" ends only the session of the browser. There is no list of the sessions.
+- Each error of a web form shows an error page, not the form with the error. Use the back button of the browser to go back to the form.
+- The todos come in the order in which you added them. With more than 20 todos, a new todo is on a later page of `/todos`.
+- One instance, `'global'`, of each of `UsersReadModel`, `TodosReadModel`, and `AuthStore` keeps all data (D-62). Thus all writes and all reads of one class go to one instance.
+- If a consumer fails after a sign-up, the account exists, and the log-in operates. The account page can show status 404 until the cron trigger delivers the event again (D-24, D-44).
 
 ## Rules for both groups
 

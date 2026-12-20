@@ -37,17 +37,27 @@ const worker = /** @type {{ scheduled(): Promise<unknown> }} */ (
 describe('the Worker entry', () => {
   it('returns status 202 after a consumer error, and the cron trigger delivers the events again', async () => {
     failWelcomeEmail(true);
-    const created = await exports.default.fetch('https://example.com/api/users', {
+    const form = { email: 'a@example.com', password: 'correct horse' };
+    const created = await exports.default.fetch('https://example.com/signup', {
       method: 'POST',
-      body: JSON.stringify({ email: 'a@example.com' }),
+      body: new URLSearchParams(form),
+      redirect: 'manual',
     });
     expect(created.status).toBe(202);
+    expect(await created.text()).toContain('The change is stored. A later step failed.');
     expect((await stats()).stoppedDeliveries).toBe(1);
-    // The option catch of the API router gives the ULID of the new user (D-44). The projection ran
-    // before the reactor. Thus the read model has the user (D-124).
-    const { ulid: userUlid } = await created.json();
-    const read = await exports.default.fetch(`https://example.com/api/users/${userUlid}`);
-    expect(await read.json()).toMatchObject({ ulid: userUlid, email: 'a@example.com' });
+    // The projection ran before the reactor. Thus the read model has the user, and the account
+    // page shows the email address (D-124).
+    const loggedIn = await exports.default.fetch('https://example.com/login', {
+      method: 'POST',
+      body: new URLSearchParams(form),
+      redirect: 'manual',
+    });
+    const cookie = loggedIn.headers.get('set-cookie').split(';')[0];
+    const account = await exports.default.fetch('https://example.com/account', {
+      headers: { cookie },
+    });
+    expect(await account.text()).toContain('<p>Email address: a@example.com</p>');
 
     failWelcomeEmail(false);
     await worker.scheduled();

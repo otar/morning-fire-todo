@@ -8,6 +8,8 @@ morning-fire is a starter kit for one Cloudflare Worker in JavaScript (D-01). Th
 
 The kit contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature: the aggregate `UserAggregateRoot`, its API routes, and its web route (D-45, D-52).
 
+This project is morning-fire-todo, a copy of the kit. It is a todo app with HTML pages for people and a JSON API with API tokens. The project adds the authentication, the store `AuthStore`, the todos, and the layout of the pages. Its decisions are D-136 to D-141 in `docs/decisions.md`. The project removed the API routes of the users and the web route `GET /users/:ulid`. The rules and the recipes still use the names of the example as patterns (D-116, D-140).
+
 The kit uses Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router (D-02). All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-03, D-80).
 
 #### Definition of done
@@ -58,6 +60,9 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Outside effect:** a change outside the event store and the read models, for example an email or a call to a webhook.
 - **Idempotency key:** a value in a command for an outside effect. The service of the outside effect does the work only one time for one idempotency key (D-28).
 - **End user:** a person or a program that sends requests to the API of a project.
+- **Store:** a SQLite Durable Object class in `src/stores/` that keeps data that must not be in an event, for example password hashes. The project has one store: `AuthStore` (D-137).
+- **Session:** a log-in of a person on the web. The session cookie contains the session token (D-137).
+- **API token:** a token in the header `Authorization: Bearer <token>` of an API request. Each person has at most one API token (D-137).
 
 ## Scripts
 
@@ -159,7 +164,8 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Keep the patterns of `import.meta.glob` relative. Keep the keys of a hand-written glob output relative (D-89, D-123).
 - Put each projection in `src/consumers/projections/` and each reactor in `src/consumers/reactors/` (D-124). Do not put a file directly in `src/consumers/`. No glob reads it (D-123).
 - Put only pairs in `src/commands/` and `src/queries/`: `X.js` and `XHandler.js` (D-121).
-- Put the helpers in `src/lib/`. The kit has only the HTML helpers in `src/lib/html.js` (D-121, D-128).
+- Put the helpers in `src/lib/`. The kit has only the HTML helpers in `src/lib/html.js` (D-121, D-128). The project also has the helpers of the authentication in `src/lib/auth.js` (D-137).
+- Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers and the authentication guard use the binding of a store.
 - The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-121).
 - Put the Zeg middleware functions in `src/middleware/` (D-70).
 - If the project keeps no pair in `src/commands/` or `src/queries/`, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
@@ -167,8 +173,8 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Import a file of another folder with its import alias, for example `import UserRegistered from '#/events/UserRegistered.js';`. Use `./` only for a file in the same folder (D-127).
 - Obey this alias rule in the source files and in the test files. Also obey it for a file in a subfolder: `src/index.js` imports `#/http/router.js` (D-127).
 - Obey the same alias rule in each JSDoc type. Also obey it in a dynamic `import()` of a test file. ESLint does not examine them (D-127). In `src/`, ESLint forbids a dynamic `import()` (D-129).
-- Keep the one entry of the field `imports` of `package.json`: `"#/*": "./src/*"`. A new folder in `src/` needs no new entry (D-127).
-- Keep a test helper in the folder of its test. If a test helper is necessary for more than one test folder, add an alias for `test/` to `imports` (D-127).
+- Keep the two entries of the field `imports` of `package.json`: `"#/*": "./src/*"` and `"#test/*": "./test/*"`. A new folder in `src/` needs no new entry (D-127, D-141).
+- Keep a test helper in the folder of its test. If a test helper is necessary for more than one test folder, put it in `test/`, and import it with the alias `#test/`. An example is `#test/session.js` (D-127, D-141).
 - Write the imports in this order: the packages, the import aliases, and the files of the same folder. Put the import aliases in alphabetical order (D-127). The modules `cloudflare:workers` and `cloudflare:test` are in the group of the packages.
 
 #### Layers
@@ -209,7 +215,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - Put the controllers of one aggregate type and one kind in one file, for example `src/http/controllers/api/users.js` and `src/http/controllers/web/users.js` (D-47).
 - Name a controller with the name of its message in lower camel case and `Controller`, for example `registerUserController` (D-47, D-50). Use this rule for the API controllers and for the web controllers. The folder shows the kind (D-47).
 - If two routes of one list can match the same path, register the route with the fixed path first. itty-router calls the first route that matches (D-47).
-- Do not give a web route the path of a file in `public/`, for example `/`. A file in `public/` comes before the Worker (D-45, D-78).
+- Do not give a web route the path of a file in `public/`. A file in `public/` comes before the Worker (D-45, D-78). The project has no `public/index.html`. Thus `GET /` is a web route (D-136).
 - Put only ULIDs in a path. Put each other value in the query string or in the body (D-35). Validate this value with zod (D-30).
 - For a lookup by a field, use a list route with the field in the query string (D-35, D-46). An example is `GET /api/users?email=...` in step 3 of [Add a route](docs/recipes/add-a-route.md).
 - If two list queries use one path, select the query in the controller from the validated query string (D-46). See [Add a route](docs/recipes/add-a-route.md).
@@ -219,6 +225,10 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
   3. Make the message with `new`. Put all request data that the handler needs into the message (D-26, D-33). Write `request.params.ulid` inline in the message, with no local constant (D-48).
   4. For a write, call `command()`. For a read, call `query()`. Do not call both in one controller (D-135). Do not catch an error in the controller. The option `catch` of the router changes each error into a response (D-40, D-48).
   5. Return the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-128).
+- In a web controller, validate a form with an inline `z.object()`: `z.object({ ... }).parse(await request.formData().then((form) => Object.fromEntries(form)).catch(() => null))` (D-136).
+- Give each web route for a change the method `POST`. An HTML form cannot send `PUT` or `DELETE`. Thus give the route a path for its action, for example `POST /todos/:ulid/delete` (D-136).
+- After a change, return `redirect()` of `src/lib/html.js`, with status 303 and the path of the next page. This rule also applies to a web route for a create (D-34, D-49, D-136).
+- Return a page with status 200 after a change only if the page must show a value one time, for example a new API token. Give such a page the header `cache-control: no-store` (D-136, D-137).
 - Always write `.catch(() => null)` after `request.json()`. Without it, a body that is not JSON gets status 500. The ESLint rule `no-restricted-syntax` finds `request.json()` and `req.json()` without `.catch()` directly after it (D-37, D-84). For a parameter with another name, only a route test with a body that is not JSON finds this mistake.
 - A different rule applies if the handler of a route does not load the aggregate of the path ULID and does not read its row. In the controller of such a route, call `isUlid()` of durable-events. If the value is not a ULID, throw an Error with the code `NOT_FOUND` (D-35). The kit has no such route.
 - Do not load an aggregate in a controller (D-21).
@@ -247,6 +257,9 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 #### HTML pages
 
 The web controllers and the router make each HTML page with the tag `html` and with `htmlPage()` of `src/lib/html.js` (D-48, D-128). Obey these rules for each HTML page:
+
+- Put the content of each page into `layout(request.user, content)` of `src/lib/html.js`. The error pages also use the layout (D-139).
+- Use HTML forms and links only. The pages have no script (D-136).
 
 - Put a value in an attribute only inside quotes (D-128).
 - Do not put a value of an end user into a `script` element, a `style` element, or a comment. Do not use such a value as a tag name or as an attribute name (D-128).
@@ -288,7 +301,7 @@ The tag `html` escapes each value of a template. It does not escape the result o
 
 #### Authentication
 
-- The kit has no authentication of end users, and no authentication guard (D-05, D-135).
+- The kit has no authentication of end users, and no authentication guard (D-05, D-135). The project has both. The rules of the project are at the end of this section (D-137).
 - If a project adds authentication, put it into one authentication guard (D-114, D-135). Ask the person before you add its row to `LAYERS` (D-129).
 - Put the authentication guard in `src/http/guards/authentication.js`. Name its function `authenticationGuard()` (D-121, D-135).
 - Use this row of `LAYERS` for the folder `src/http/guards/`. Also add `'#/http/guards/*.js'` to `imports` of the row `router` (D-129, D-135):
@@ -314,6 +327,18 @@ The tag `html` escapes each value of a template. It does not escape the result o
 - Add the test file `test/http/guards/authentication.test.js`. With `exports.default.fetch()`, do a test of a public route, of a request without authentication, and of an authenticated request (D-86, D-135).
 - In each route test of a route that is not public, send an authenticated request (D-86, D-135).
 - The itty-router docs use the word "middleware" for a function in `before`. In the kit, "middleware" means only a Zeg middleware function (D-70, D-135).
+
+The rules of the project (D-137, D-138):
+
+- The row `authentication guard` of the project also imports `#/lib/*.js`.
+- The public routes are `GET /signup`, `POST /signup`, `GET /login`, and `POST /login`. To add a public route, add it to `PUBLIC_ROUTES` in `src/http/guards/authentication.js`.
+- For a path under `/api`, the guard reads only the header `Authorization: Bearer <token>`. For each other path, it reads only the session cookie.
+- The guard refuses a web request with a method other than `GET` and `HEAD` from another origin. It reads the header `Origin`.
+- The guard puts `{ ulid, email }` on `request.user`, and the hash of the token on `request.tokenHash`. In a controller, put `request.user.ulid` into the message (D-114).
+- Keep each password hash, session, and API token only in the store `AuthStore`. Never put a password, a token, or a hash in an event or in a log line.
+- In a controller, make a token with `newToken()` of `src/lib/auth.js`. Put only `await hashToken(token)` into the message.
+- Hash a password only in a command handler, with `hashPassword()`. Compare a password only with `verifyPassword()`.
+- `UNAUTHENTICATED` and `INVALID_CREDENTIALS` are the error codes of the authentication. Both give status 401. On the web, `UNAUTHENTICATED` gives status 303 to `/login` (D-138).
 
 #### zod and itty-router
 
@@ -457,13 +482,16 @@ The durable-events README puts numbers in the file names of the consumers. The k
   | Aggregate | `test/aggregates/<Aggregate>.test.js` | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error |
   | Consumer | `test/consumers/projections/<Name>.test.js` or `test/consumers/reactors/<Name>.test.js` | `testEvent()`, then `handle()` |
   | Read-model class | `test/read-models/<Class>.test.js` | A new instance for each test. The names in `_migrations` agree with the constant `migrationNames` of the test file. Each RPC method has a test. |
+  | Store | `test/stores/<Class>.test.js` | The same method as for a read-model class (D-137). |
   | Route | `test/http/controllers/api/<file>.test.js` or `test/http/controllers/web/<file>.test.js` | `exports.default.fetch()` from `'cloudflare:workers'` |
   | Problem response | `test/http/router.test.js` | `toProblem()` with a fake error, then the status, the `code`, and the members of the problem response. For a `ConsumerError`: status 202 and the body `{ ulid }`. |
   | Error page | `test/http/router.test.js` | `toErrorPage()` with a fake error, then the status, the content type, the two headers of `htmlPage()`, and the text of the page. For a `ConsumerError`: the page with status 202. |
-  | Authentication guard | `test/http/guards/authentication.test.js` | `exports.default.fetch()` from `'cloudflare:workers'`: a public route, a request without authentication, and an authenticated request. The kit has no authentication guard (D-135). |
+  | Authentication guard | `test/http/guards/authentication.test.js` | `exports.default.fetch()` from `'cloudflare:workers'`: a public route, a request without authentication, and an authenticated request. The kit has no authentication guard (D-135). The project has this test (D-137). |
   | Cron | `test/index.test.js` | `exports.default.scheduled()` from `'cloudflare:workers'` |
 
 - If the project has no cron trigger, remove the cron test (D-79).
+- In a route test, get an authenticated user with `newSession()` of `#test/session.js`. It returns the session cookie and the header `Authorization` (D-141).
+- In a web route test, give the option `redirect: 'manual'` to `exports.default.fetch()`. Then the test reads the status 303 and the header `location` (D-136).
 - In a route test, do a test of the success. If the route has a body or a query string, do a test of the status 400 (D-86).
 - If the route has a path ULID, do a test of the status 404 for an unknown aggregate (D-86). Also do a test of the status 404 for a path ULID that is not valid (D-35).
 - If the route has a path ULID and a body, send a body that is valid in these two tests. A body that is not valid gets status 400 before the handler loads the aggregate (D-35, D-86).

@@ -7,7 +7,7 @@ The app has these features (D-136 to D-140):
 - Sign up, log in, and log out with an email address and a password.
 - Add a todo, list the todos, change the title of a todo, mark a todo as done or as not done, and delete a todo. Each of these features is on the web pages and on the API.
 - One API token for each person. The account page creates a new API token, and it revokes the API token.
-- One layout for all pages, with a light and a dark color scheme.
+- One layout for all pages, with a light color scheme only.
 
 The app uses these libraries and tools (D-02):
 

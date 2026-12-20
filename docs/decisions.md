@@ -715,7 +715,7 @@ The project morning-fire-todo is a copy of the kit. It is a todo app with HTML p
 - **D-139** Each page and each error page has one layout: `layout(user, content)` of `src/lib/html.js`. The layout has a header with the name of the app and the links. The content is in the element `main`. **(detail)** These rules apply:
   - With a user, the header has the links to the todos and to the account page, and a form to log out. Without a user, it has the links to log in and to sign up.
   - `htmlPage()` adds the style sheet `/styles.css` and the icon `/favicon.svg` of `public/` to each page. The Content-Security-Policy permits these files, because they have the same origin (D-128).
-  - The style sheet has a light and a dark color scheme. The pages have no inline style.
+  - The style sheet has only a light color scheme. It sets `color-scheme: light`. Thus the browser also shows its own controls in light colors. The pages have no inline style.
 - **D-140** The todos are the feature of the project. A person can add a todo, list the todos, change the title of a todo, mark a todo as done or as not done, and delete a todo. Each feature is on the web and on the API. **(detail)** These rules apply:
   - The aggregate is `TodoAggregateRoot`. Its events are `TodoAdded`, `TodoRenamed`, `TodoCompleted`, `TodoReopened`, and `TodoDeleted`.
   - Each command has the ULID of the user. For a user that is not the owner, and after the delete, the todo does not exist, and the error code is `NOT_FOUND`. Thus a person cannot find the todos of another person.

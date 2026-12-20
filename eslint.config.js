@@ -45,7 +45,7 @@ const BASE_SYNTAX = [
   },
   {
     selector:
-      "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE)$/])",
+      "CallExpression[callee.object.name='Object'][callee.property.name='assign'][arguments.0.type='NewExpression'] > ObjectExpression > Property[key.name='code'][value.type='Literal']:not([value.value=/^(NOT_FOUND|DOMAIN_RULE|UNAUTHENTICATED|INVALID_CREDENTIALS)$/])",
     message:
       'This code is not an error code of the kit (D-41). For an error code of durable-events in a test, use new DurableEventsError(code, text). To add an error code to the kit, add it to this selector.',
   },
@@ -351,14 +351,14 @@ const READ_MODEL_SYNTAX = [
 //
 // The person decides each change of the code of the layer rules (D-129). This code is the table
 // LAYERS, each constant that a row uses, and each function and each block that makes the layer
-// rules. A new error code in BASE_SYNTAX is the exception (D-41). The kit has no row for the
-// authentication guard and no row for the admin controllers. AGENTS.md and README.md give these
-// rows (D-135).
+// rules. A new error code in BASE_SYNTAX is the exception (D-41). The project added the rows of the
+// authentication guard and of the store, and the imports of src/lib/ for the command handlers
+// (D-135, D-137). The kit has no row for the admin controllers. README.md gives this row (D-135).
 const LAYERS = [
   {
     name: 'Worker entry',
     files: ['src/index.js'],
-    imports: ['#/http/router.js', '#/middleware/*.js', '#/read-models/*.js'],
+    imports: ['#/http/router.js', '#/middleware/*.js', '#/read-models/*.js', '#/stores/*.js'],
     packages: {
       '@otar/zeg': ['Zeg'],
       'durable-events': ['ConsumerError', 'EventStore', 'redeliver', 'setupDurableEvents', 'stats'],
@@ -369,7 +369,7 @@ const LAYERS = [
   {
     name: 'router',
     files: ['src/http/router.js'],
-    imports: ['#/http/routes/*.js', '#/lib/*.js'],
+    imports: ['#/http/guards/*.js', '#/http/routes/*.js', '#/lib/*.js'],
     packages: {
       'durable-events': ['ConcurrencyError', 'ConsumerError'],
       'itty-router': ['Router'],
@@ -403,11 +403,12 @@ const LAYERS = [
     ignores: ['src/commands/*Handler.js', 'src/queries/*Handler.js'],
   },
   // A command handler can use each binding except a read-model binding and the binding of the
-  // event store. It can also call fetch(). It imports one aggregate (D-22, D-129).
+  // event store. It can also call fetch(). It imports one aggregate (D-22, D-129). It can import a
+  // helper, for example the password functions of src/lib/auth.js (D-137).
   {
     name: 'command handler',
     files: ['src/commands/*Handler.js'],
-    imports: ['#/aggregates/*.js'],
+    imports: ['#/aggregates/*.js', '#/lib/*.js'],
     packages: { 'cloudflare:workers': ['env'], 'durable-events': ['ConcurrencyError'] },
     syntax: COMMAND_HANDLER_SYNTAX,
   },
@@ -445,6 +446,26 @@ const LAYERS = [
     packages: { 'cloudflare:workers': ['DurableObject'], 'durable-migrations': ['runMigrations'] },
     allow: ['envForm'],
     syntax: READ_MODEL_SYNTAX,
+  },
+  // The store keeps the data that must not be in an event: the password hashes, the sessions, and
+  // the API tokens (D-137). It is a SQLite Durable Object, as a read-model class is. Thus it has the
+  // rules of a read-model class. Only the command handlers and the authentication guard use its
+  // binding. ESLint does not find a use in another layer (D-129).
+  {
+    name: 'store',
+    files: ['src/stores/*.js'],
+    packages: { 'cloudflare:workers': ['DurableObject'], 'durable-migrations': ['runMigrations'] },
+    allow: ['envForm'],
+    syntax: READ_MODEL_SYNTAX,
+  },
+  // The authentication guard runs in the option before of the API router and of the web router. It
+  // reads env, for example the binding of the store, and the helpers of src/lib/. It does not
+  // dispatch, and it uses no read-model binding (D-135, D-137).
+  {
+    name: 'authentication guard',
+    files: ['src/http/guards/*.js'],
+    imports: ['#/lib/*.js'],
+    packages: { 'cloudflare:workers': ['env'] },
   },
   {
     name: 'Zeg middleware',

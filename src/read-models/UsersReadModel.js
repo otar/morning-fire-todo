@@ -52,23 +52,4 @@ export class UsersReadModel extends DurableObject {
     );
     return user ?? null;
   }
-
-  // Returns one page of users for ListUsersHandler, after the ULID `after`, in ULID order (D-46).
-  /**
-   * @param {{ limit: number, after?: string }} page
-   * @returns {{ users: User[], next: string | null }}
-   */
-  listUsers({ limit, after }) {
-    const rows = /** @type {User[]} */ (
-      this.ctx.storage.sql
-        .exec(
-          'SELECT ulid, email FROM users WHERE ulid > ? ORDER BY ulid LIMIT ?',
-          after ?? '',
-          limit + 1,
-        )
-        .toArray()
-    );
-    const users = rows.slice(0, limit);
-    return { users, next: rows.length > limit ? users.at(-1).ulid : null };
-  }
 }

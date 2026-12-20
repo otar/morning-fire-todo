@@ -26,7 +26,9 @@ setupDurableEvents({
 });
 
 export { EventStore } from 'durable-events';
+export { TodosReadModel } from '#/read-models/TodosReadModel.js';
 export { UsersReadModel } from '#/read-models/UsersReadModel.js';
+export { AuthStore } from '#/stores/AuthStore.js';
 
 export default {
   fetch(request) {

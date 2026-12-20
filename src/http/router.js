@@ -3,13 +3,15 @@
 import { ConcurrencyError, ConsumerError } from 'durable-events';
 import { Router } from 'itty-router';
 import { ZodError } from 'zod';
+import { authenticationGuard } from '#/http/guards/authentication.js';
 import { apiRoutes } from '#/http/routes/api.js';
 import { webRoutes } from '#/http/routes/web.js';
-import { html, htmlPage } from '#/lib/html.js';
+import { html, htmlPage, layout, redirect } from '#/lib/html.js';
 
 const TITLES = {
   202: 'Accepted',
   400: 'Bad Request',
+  401: 'Unauthorized',
   404: 'Not Found',
   409: 'Conflict',
   410: 'Gone',
@@ -43,6 +45,11 @@ function describeError(error) {
       return { status: 404, code: 'NOT_FOUND', detail: error.message };
     case 'DOMAIN_RULE':
       return { status: 409, code: 'DOMAIN_RULE', detail: error.message };
+    // The two error codes of the authentication (D-138). The detail is the text of the error.
+    case 'UNAUTHENTICATED':
+      return { status: 401, code: 'UNAUTHENTICATED', detail: error.message };
+    case 'INVALID_CREDENTIALS':
+      return { status: 401, code: 'INVALID_CREDENTIALS', detail: error.message };
     case 'INVALID_ULID':
     case 'AGGREGATE_TYPE_MISMATCH':
       return { status: 404, code: 'NOT_FOUND', detail: 'The resource does not exist.' };
@@ -80,47 +87,68 @@ function logConsumerError(error) {
 
 // Changes an error into a problem response for the API router (D-42, D-43). After a ConsumerError,
 // the event store contains the events. Thus the response is not a problem response. It gets status
-// 202 and the ULID of the aggregate (D-44).
+// 202 and the ULID of the aggregate (D-44). A 401 response gets the header WWW-Authenticate. RFC
+// 9110 requires it (D-138).
 export function toProblem(error) {
   if (error instanceof ConsumerError) {
     logConsumerError(error);
     return Response.json({ ulid: error.aggregateUlid }, { status: 202 });
   }
   const { status, code, detail, extra } = describeError(error);
-  return problem(status, code, detail, extra);
+  const response = problem(status, code, detail, extra);
+  if (status === 401) {
+    response.headers.set('www-authenticate', 'Bearer');
+  }
+  return response;
 }
 
-// Returns an error page: a small HTML page with the status (D-42).
-function errorPage(status, detail) {
+// Returns an error page: a small HTML page with the status, in the layout (D-42, D-139). `user` is
+// the user of the request, or null. For status 400, the page gives the fields that are not valid.
+function errorPage(status, detail, user, errors = []) {
   const title = `${status} ${TITLES[status]}`;
   return htmlPage(
     title,
-    html`<h1>${title}</h1>
-      <p>${detail}</p>`,
+    layout(
+      user,
+      html`<h1>${title}</h1>
+        <p>${detail}</p>
+        ${
+          errors.length > 0 &&
+          html`<ul>
+            ${errors.map(({ path, message }) => html`<li>${path.join('.')}: ${message}</li>`)}
+          </ul>`
+        }`,
+    ),
     status,
   );
 }
 
 // Returns the 404 error page for a request that no web route handles (D-40).
-function notFoundPage() {
-  return errorPage(404, 'No route handles this request.');
+function notFoundPage(request) {
+  return errorPage(404, 'No route handles this request.', request?.user ?? null);
 }
 
 // Changes an error into an error page for the web router (D-42, D-43). After a ConsumerError, the
-// page gets status 202 (D-44).
-export function toErrorPage(error) {
+// page gets status 202 (D-44). A request without a valid session goes to the page to log in, with
+// status 303 (D-138). The router gives the request as the second argument.
+export function toErrorPage(error, request = undefined) {
   if (error instanceof ConsumerError) {
     logConsumerError(error);
-    return errorPage(202, 'The change is stored. A later step failed.');
+    return errorPage(202, 'The change is stored. A later step failed.', request?.user ?? null);
   }
-  const { status, detail } = describeError(error);
-  return errorPage(status, detail);
+  if (error?.code === 'UNAUTHENTICATED') {
+    return redirect('/login');
+  }
+  const { status, detail, extra } = describeError(error);
+  return errorPage(status, detail, request?.user ?? null, extra?.errors);
 }
 
 // The API router: the routes under /api. Each error gets a problem response. A ConsumerError gets
 // status 202 with the body { ulid } (D-40, D-44).
+// The authentication guard runs before each route (D-135, D-137).
 const apiRouter = Router({
   base: '/api',
+  before: [authenticationGuard],
   catch: toProblem,
   // Router has no default 404. Without this function, the main router tries the web router.
   finally: [(response) => response ?? notFound()],
@@ -130,10 +158,12 @@ apiRoutes(apiRouter);
 // The web router: each other path. Each error gets an error page. A ConsumerError gets a page of
 // the same form with status 202 (D-40, D-44). A file in public/ comes before the Worker. Thus the
 // web router gets only the paths that match no file (D-78).
+// The authentication guard runs before each route (D-135, D-137).
 const webRouter = Router({
+  before: [authenticationGuard],
   catch: toErrorPage,
   // Router has no default 404. Without this function, the response gets status 500.
-  finally: [(response) => response ?? notFoundPage()],
+  finally: [(response, request) => response ?? notFoundPage(request)],
 });
 webRoutes(webRouter);
 

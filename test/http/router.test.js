@@ -4,13 +4,17 @@ import { ConcurrencyError, ConsumerError, DurableEventsError, ulid } from 'durab
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import { toErrorPage, toProblem } from '#/http/router.js';
+import { newSession } from '#test/session.js';
 
 describe('the router', () => {
   // Router has no default 404. The function in the option finally of the API router gives this
   // problem response (D-40).
+  // The guard refuses a request without authentication before the router looks for a route. Thus
+  // the tests send authenticated requests (D-86, D-135).
   it('returns a 404 problem response for a path under /api that no route handles', async () => {
+    const { authorization } = await newSession();
     for (const url of ['https://example.com/api', 'https://example.com/api/nothing']) {
-      const response = await exports.default.fetch(url);
+      const response = await exports.default.fetch(url, { headers: { authorization } });
       expect(response.status).toBe(404);
       expect(response.headers.get('content-type')).toBe('application/problem+json');
     }
@@ -18,8 +22,9 @@ describe('the router', () => {
 
   // The web router gets each path outside /api that matches no asset (D-40, D-78).
   it('returns a 404 error page for a path outside /api that no route handles', async () => {
+    const { cookie } = await newSession();
     for (const url of ['https://example.com/nothing', 'https://example.com/apix']) {
-      const response = await exports.default.fetch(url);
+      const response = await exports.default.fetch(url, { headers: { cookie } });
       expect(response.status).toBe(404);
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
       expect(await response.text()).toContain('<h1>404 Not Found</h1>');
@@ -93,6 +98,22 @@ describe('toProblem', () => {
     expect(body.code).toBe('DOMAIN_RULE');
     expect(body.detail).toBe('The user exists already.');
   });
+
+  // RFC 9110 requires the header WWW-Authenticate in a 401 response (D-138).
+  it.each(['UNAUTHENTICATED', 'INVALID_CREDENTIALS'])(
+    'returns status 401 %s with the header WWW-Authenticate',
+    async (errorCode) => {
+      const response = toProblem(Object.assign(new Error('Log in first.'), { code: errorCode }));
+
+      expect(response.status).toBe(401);
+      expect(response.headers.get('www-authenticate')).toBe('Bearer');
+      expect(await response.json()).toMatchObject({
+        title: 'Unauthorized',
+        code: errorCode,
+        detail: 'Log in first.',
+      });
+    },
+  );
 
   it('returns status 409 CONCURRENCY for a ConcurrencyError', async () => {
     const error = new ConcurrencyError({
@@ -186,6 +207,57 @@ describe('toErrorPage', () => {
     const page = await response.text();
     expect(page).toContain('<h1>409 Conflict</h1>');
     expect(page).toContain('The user exists already.');
+  });
+
+  // A web request without a valid session goes to the page to log in (D-138).
+  it('returns a redirect to the page to log in for an Error with the code UNAUTHENTICATED', () => {
+    const response = toErrorPage(
+      Object.assign(new Error('Log in first.'), { code: 'UNAUTHENTICATED' }),
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/login');
+  });
+
+  it('returns status 401 for an Error with the code INVALID_CREDENTIALS', async () => {
+    const response = toErrorPage(
+      Object.assign(new Error('The password is not correct.'), { code: 'INVALID_CREDENTIALS' }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get('content-security-policy')).toBe(policy);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    const page = await response.text();
+    expect(page).toContain('<h1>401 Unauthorized</h1>');
+    expect(page).toContain('The password is not correct.');
+  });
+
+  // The error page of status 400 gives the fields that are not valid.
+  it('returns status 400 with the zod issues for a ZodError', async () => {
+    const error = new ZodError([
+      { code: 'custom', path: ['title'], message: 'Too <short>.', input: '' },
+    ]);
+
+    const response = toErrorPage(error);
+
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('<h1>400 Bad Request</h1>');
+    expect(page).toContain('<li>title: Too &lt;short&gt;.</li>');
+  });
+
+  // The error page has the layout of the user of the request (D-139).
+  it('gives the error page the layout of the user of the request', async () => {
+    const request = Object.assign(new Request('https://example.com/todos'), {
+      user: { ulid: ulid(), email: 'a@example.com' },
+    });
+
+    const response = toErrorPage(
+      Object.assign(new Error('The todo does not exist.'), { code: 'NOT_FOUND' }),
+      request,
+    );
+
+    expect(await response.text()).toContain('<a href="/account">a@example.com</a>');
   });
 
   // After a ConsumerError, the web router returns an HTML page with status 202 (D-44).

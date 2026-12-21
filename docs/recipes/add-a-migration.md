@@ -204,7 +204,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
 
    ```js
    case event instanceof UserNameChanged:
-     await env.USERS_READ_MODEL.getByName('global').putUserName({
+     await readModel(env.USERS_READ_MODEL).putUserName({
        ulid: event.meta.aggregateUlid,
        name: event.name,
        version: event.meta.version,
@@ -314,7 +314,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
        testEvent(new UserNameChanged({ name: 'Ada' }), { aggregateUlid, version: 2 }),
      );
 
-     const user = await env.USERS_READ_MODEL.getByName('global').getUser(aggregateUlid);
+     const user = await readModel(env.USERS_READ_MODEL).getUser(aggregateUlid);
      expect(user).toEqual({ ulid: aggregateUlid, email: 'a@example.com', name: 'Bob' });
    });
    ```

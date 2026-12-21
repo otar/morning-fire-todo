@@ -121,11 +121,18 @@ The files in `src/http/` are the routers, the routes, and the controllers (D-40,
 - A route is an HTTP method and a path, and the controller that itty-router calls for them. `src/http/routes/api.js` contains the list of the API routes. `src/http/routes/web.js` contains the list of the web routes.
 - A controller validates the input, makes a message, and calls `command()` or `query()`, not both (D-21, D-135). The API controllers are in `src/http/controllers/api/`, and the web controllers are in `src/http/controllers/web/`.
 - The name of a controller is the name of its message in lower camel case, and `Controller`, for example `registerUserController` (D-47, D-50).
-- An API controller returns JSON. A web controller makes the body of the page with the tag `html`, puts it into `layout()`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-139). After a change, a web controller returns `redirect()` with status 303 (D-136). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
+- An API controller returns JSON. A web controller gives the data of the page to a page view of `src/views/pages/`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-144). After a change, a web controller returns `redirect()` with status 303 (D-136). The tag `html` escapes each value in the page. Some places in a page are not safe with the tag. `docs/decisions.md` gives the rules for the tag (D-128).
 - `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options` (D-128).
 - A controller catches no error. The function in the option `catch` of the API router and of the web router changes each error into a response (D-40). An error of an API route gets a problem response. An error of a web route gets an error page. Both get the status of the table in [Status of each error](#status-of-each-error) (D-42, D-43).
 - A `ConsumerError` is the exception. For this error, the function in the option `catch` of the router returns a response with status 202 (D-44). This response is not a problem response and not an error page.
 - The authentication guard `src/http/guards/authentication.js` runs before each route. See [Authentication](#authentication).
+
+The views in `src/views/` make the HTML of the pages with the tag `html` (D-144):
+
+- `src/views/layouts/app.js` contains `appLayout()`, the layout of each page and of each error page. It makes the full HTML document (D-139).
+- `src/views/pages/` contains one page view for each page, for example `todosPage()` in `todos.js`. The router makes each error page with `errorPage()`.
+- `src/views/partials/` contains the parts of the pages: `todoItem()`, `pagination()`, and `fieldErrors()`.
+- A view gets all data in its arguments. It imports only the tag `html` and other views. A controller and the router import only a page view (D-129).
 
 The flow of a write and a read of a todo (D-27):
 
@@ -136,7 +143,7 @@ POST /api/todos
   -> ulid() makes the ULID of the new todo (D-34)
   -> command(new AddTodo({ todoUlid, userUlid, title }))
   -> Zeg middleware: logDispatch, background, traceDispatch
-  -> AddTodoHandler: TodoAggregateRoot.start(todoUlid), then add(userUlid, title), then save()
+  -> AddTodoHandler: TodoAggregateRoot.start(todoUlid).add(userUlid, title).save()
        -> EventStore (Durable Object of durable-events) stores TodoAdded
        -> the consumers run in the same request:
             projections/TodosProjection   -> TodosReadModel (Durable Object with durable-migrations)
@@ -150,6 +157,8 @@ GET /api/todos/:ulid
 
 Usually, the consumers run after `save()`, in the same request. If a consumer fails, the event store keeps the events, and the response gets status 202 (D-44). Then the next `save()` of the aggregate or the cron trigger delivers the events again. Thus, after a response with a 2xx status, a read model can still contain the old data (D-24).
 
+Each method of an aggregate returns the aggregate. Thus a command handler calls the method and `save()` in one chain, for example `await todo.complete(userUlid).save();` (D-142). The handlers, the projections, and the authentication guard get a new stub of a read model or of the store for each call. They use `readModel()` or `store()` of `src/lib/durableObjects.js`. Without a name, the stub is of the instance `'global'` (D-62, D-143). A read model can have one instance for each key only if each event of its projection and each query message contain the key. `docs/decisions.md` gives the details (D-143).
+
 The projections are in `src/consumers/projections/`, and the reactors are in `src/consumers/reactors/`. durable-events sorts the paths of the consumers by character code. Thus each projection runs before each reactor (D-124). In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The file names have no numbers (D-50, D-124).
 
 Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file in `src/`. A row gives the files of its layer, and the imports that these files can use. ESLint reports an error for each other import, and for a file of `src/` that is in no row (D-129). Some rules of the layers:
@@ -160,11 +169,13 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - Only durable-events uses the binding of the event store (D-54, D-129).
 - A command handler can use each other binding, and it can call `fetch()` (D-129).
 - An aggregate is synchronous, and it does no input and no output (D-134).
+- A view imports only the tag `html` and other views. A controller and the router import only a page view. They do not import `html` or `raw` (D-144).
+- Only `readModel()` and `store()` of `src/lib/durableObjects.js` call `getByName()` (D-62, D-143).
 - ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. ESLint reports a warning for such a comment, and this warning makes the script `lint` fail (D-129).
 
-The self-test files in `lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
+The self-test files in `test/lint-fixtures/` contain lines that break these rules. Each such line has a disable comment. If a rule does not find its line, ESLint reports the disable comment as unused, and the script `lint` fails (D-129). Thus the self-test files find only a change that makes one of their lines correct.
 
-The project added the rows of the store and of the authentication guard (D-137). A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
+The project added the rows of the store, of the authentication guard, of the stub helpers, and of the views (D-137, D-143, D-144). A coding agent asks you before it changes the code of the layer rules in `eslint.config.js`. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code is the exception (D-41, D-129). If you approve a change of this code, the agent also deletes each self-test line that the change permits. To add a row, see the example in [Admin calls](#admin-calls).
 
 The Worker has these Durable Object classes (D-61):
 
@@ -199,7 +210,7 @@ The authentication guard `src/http/guards/authentication.js` runs before each ro
 - A web request without a valid session gets status 303 to `/login` (D-138).
 - The guard refuses a web request with a method other than `GET` and `HEAD` if the header `Origin` gives another origin. The cookie attribute `SameSite=Lax` also stops a form of another site in a usual browser (D-137).
 
-The store `AuthStore` keeps the password hashes, the sessions, and the API tokens (D-137). These values are not in an event, because the event store cannot change or erase a value of an event. A password hash is PBKDF2 with SHA-256, 100000 iterations, and a random salt. For each token, the store keeps only its SHA-256 hash. The table `accounts` makes each email address unique, without regard to the case of the letters. A second sign-up with the same email address gets status 409.
+The store `AuthStore` keeps the password hashes, the sessions, and the API tokens (D-137). These values are not in an event, because the event store cannot change or erase a value of an event. The event store also cannot make an email address unique across the aggregates, and a read model can have old data after a log-out (D-24). `docs/decisions.md` gives all reasons (D-137). A password hash is PBKDF2 with SHA-256, 100000 iterations, and a random salt. For each token, the store keeps only its SHA-256 hash. The table `accounts` makes each email address unique, without regard to the case of the letters. A second sign-up with the same email address gets status 409.
 
 ## Folder layout
 
@@ -224,9 +235,11 @@ src/
   read-models/        X.js for each read-model class
   stores/             AuthStore.js: the store of the authentication
   middleware/         Zeg middleware functions
-  lib/                html.js: the HTML helpers and the layout; auth.js: the authentication helpers
+  lib/                html.js: the HTML helpers; auth.js: the authentication helpers;
+                      durableObjects.js: readModel() and store()
+  views/              layouts/, pages/, and partials/: the HTML of the pages
 test/                 the same folders as src/, and session.js: the helper of the route tests
-lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
+  lint-fixtures/      the self-test files of the ESLint rules (D-84, D-129)
 docs/decisions.md     the decisions of the kit
 docs/recipes/         the recipe files that AGENTS.md lists
 ```
@@ -479,7 +492,7 @@ To add a row for the admin controllers to `LAYERS`:
 
    For the file `admin.js`, the rules of this row replace the rules of the row `controller`. The row permits the aggregate classes for the method `redeliver()`, and the projections for `replay()`. Its selector finds a call of `load()`, `start()`, `save()`, or `forget()` (D-21, D-84). It finds no other use of an aggregate or of a projection. Thus use an aggregate class only for `redeliver()`, and a projection only for `replay()`.
 
-3. Add a self-test file for the row: `lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
+3. Add a self-test file for the row: `test/lint-fixtures/src/http/controllers/api/admin.js` (D-129). Put a disable comment before each line that breaks a rule. For example:
 
    ```js
    // A self-test file of the row "admin controller" (D-129).

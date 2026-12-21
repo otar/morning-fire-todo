@@ -5,6 +5,7 @@
 import { env } from 'cloudflare:workers';
 import { ulid } from 'durable-events';
 import { hashToken, newToken } from '#/lib/auth.js';
+import { readModel, store } from '#/lib/durableObjects.js';
 
 /**
  * @returns {Promise<{ userUlid: string, email: string, cookie: string, authorization: string }>}
@@ -14,17 +15,16 @@ export async function newSession() {
   const email = `${userUlid.toLowerCase()}@example.com`;
   const sessionToken = newToken();
   const apiToken = newToken();
-  const store = env.AUTH_STORE.getByName('global');
   // The test logs in with the cookie and the header, not with the password. Thus the account needs
   // no real password hash.
-  await store.addAccount({ userUlid, email, passwordHash: 'none' });
-  await store.addSession({
+  await store(env.AUTH_STORE).addAccount({ userUlid, email, passwordHash: 'none' });
+  await store(env.AUTH_STORE).addSession({
     tokenHash: await hashToken(sessionToken),
     userUlid,
     expiresAt: Date.now() + 60 * 60 * 1000,
   });
-  await store.setApiToken({ userUlid, tokenHash: await hashToken(apiToken) });
-  await env.USERS_READ_MODEL.getByName('global').addUser({ ulid: userUlid, email, version: 1 });
+  await store(env.AUTH_STORE).setApiToken({ userUlid, tokenHash: await hashToken(apiToken) });
+  await readModel(env.USERS_READ_MODEL).addUser({ ulid: userUlid, email, version: 1 });
   return {
     userUlid,
     email,

@@ -30,19 +30,20 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
 
    ```js
    // A workspace. WorkspaceReactor opens one workspace for each new user (D-59). Each method returns
-   // nothing. The command handler calls save() after the method (D-52).
+   // the aggregate. Thus the command handler calls the method and save() in one chain (D-52, D-142).
    import { AggregateRoot } from 'durable-events';
    import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
    export default class WorkspaceAggregateRoot extends AggregateRoot {
      ownerUlid = null;
 
+     /** @returns {this} */
      open(ownerUlid) {
        // A second call of open() on the same workspace gets this error (D-41, D-52).
        if (this.ownerUlid !== null) {
          throw Object.assign(new Error('The workspace is open already.'), { code: 'DOMAIN_RULE' });
        }
-       this.recordThat(new WorkspaceOpened({ ownerUlid }));
+       return this.recordThat(new WorkspaceOpened({ ownerUlid }));
      }
 
      // This method is the only place that changes the state (D-125).
@@ -77,9 +78,9 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    `src/commands/OpenWorkspaceHandler.js`:
 
    ```js
-   // Starts a workspace, calls open(), and calls save() (D-22). The ULID of the workspace is the ULID
-   // of the event of the reactor. Thus a second delivery of the event opens no second workspace
-   // (D-59).
+   // Starts a workspace. Then it calls open() and save() in one chain (D-22, D-142). The ULID of the
+   // workspace is the ULID of the event of the reactor. Thus a second delivery of the event opens no
+   // second workspace (D-59).
    import { ConcurrencyError } from 'durable-events';
    import WorkspaceAggregateRoot from '#/aggregates/WorkspaceAggregateRoot.js';
 
@@ -87,9 +88,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
      /** @param {import('./OpenWorkspace.js').default} message */
      async handle({ workspaceUlid, ownerUlid }) {
        try {
-         const workspace = WorkspaceAggregateRoot.start(workspaceUlid);
-         workspace.open(ownerUlid);
-         await workspace.save();
+         await WorkspaceAggregateRoot.start(workspaceUlid).open(ownerUlid).save();
        } catch (error) {
          // An earlier delivery opened the workspace already, or forget() erased it after that
          // delivery (D-59).
@@ -167,7 +166,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
        const workspace = WorkspaceAggregateRoot.fromHistory(ulid(), []);
        const ownerUlid = ulid();
 
-       workspace.open(ownerUlid);
+       expect(workspace.open(ownerUlid)).toBe(workspace);
 
        expect(workspace.unsavedEvents).toHaveLength(1);
        expect(workspace.unsavedEvents[0]).toBeInstanceOf(WorkspaceOpened);

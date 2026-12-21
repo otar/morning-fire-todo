@@ -6,7 +6,8 @@ import { ZodError } from 'zod';
 import { authenticationGuard } from '#/http/guards/authentication.js';
 import { apiRoutes } from '#/http/routes/api.js';
 import { webRoutes } from '#/http/routes/web.js';
-import { html, htmlPage, layout, redirect } from '#/lib/html.js';
+import { htmlPage, redirect } from '#/lib/html.js';
+import { errorPage } from '#/views/pages/error.js';
 
 const TITLES = {
   202: 'Accepted',
@@ -102,30 +103,19 @@ export function toProblem(error) {
   return response;
 }
 
-// Returns an error page: a small HTML page with the status, in the layout (D-42, D-139). `user` is
-// the user of the request, or null. For status 400, the page gives the fields that are not valid.
-function errorPage(status, detail, user, errors = []) {
-  const title = `${status} ${TITLES[status]}`;
+// Returns an error page with the status (D-42). The view errorPage() makes the page in the layout
+// (D-139, D-144). `user` is the user of the request, or null. For status 400, the page gives the
+// fields that are not valid.
+function errorResponse(status, detail, user, errors = []) {
   return htmlPage(
-    title,
-    layout(
-      user,
-      html`<h1>${title}</h1>
-        <p>${detail}</p>
-        ${
-          errors.length > 0 &&
-          html`<ul>
-            ${errors.map(({ path, message }) => html`<li>${path.join('.')}: ${message}</li>`)}
-          </ul>`
-        }`,
-    ),
+    errorPage({ user, title: `${status} ${TITLES[status]}`, detail, errors }),
     status,
   );
 }
 
 // Returns the 404 error page for a request that no web route handles (D-40).
 function notFoundPage(request) {
-  return errorPage(404, 'No route handles this request.', request?.user ?? null);
+  return errorResponse(404, 'No route handles this request.', request?.user ?? null);
 }
 
 // Changes an error into an error page for the web router (D-42, D-43). After a ConsumerError, the
@@ -134,13 +124,13 @@ function notFoundPage(request) {
 export function toErrorPage(error, request = undefined) {
   if (error instanceof ConsumerError) {
     logConsumerError(error);
-    return errorPage(202, 'The change is stored. A later step failed.', request?.user ?? null);
+    return errorResponse(202, 'The change is stored. A later step failed.', request?.user ?? null);
   }
   if (error?.code === 'UNAUTHENTICATED') {
     return redirect('/login');
   }
   const { status, detail, extra } = describeError(error);
-  return errorPage(status, detail, request?.user ?? null, extra?.errors);
+  return errorResponse(status, detail, request?.user ?? null, extra?.errors);
 }
 
 // The API router: the routes under /api. Each error gets a problem response. A ConsumerError gets

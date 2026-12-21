@@ -10,7 +10,7 @@ When the owner approves phase 1, the owner also approves the details of revision
 
 To change a decision, change this file first. Then change the documents and the code that refer to it. The section "History" at the end lists the revisions of this file.
 
-This copy of the file is in the project morning-fire-todo. The section "Project: morning-fire-todo" gives the decisions of the project (D-136 to D-141). A decision of the kit that the project changes refers to the decision of the project (D-116).
+This copy of the file is in the project morning-fire-todo. The section "Project: morning-fire-todo" gives the decisions of the project (D-136 to D-144). A decision of the kit that the project changes refers to the decision of the project (D-116).
 
 ## Terms
 
@@ -52,7 +52,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 - **Helper:** a function or a class in `src/lib/` that other files of the kit use (D-121). The kit has only the HTML helpers, in `src/lib/html.js` (D-128).
 - **Layer:** a kind of file in `src/`, for example the controllers or the aggregates. Each row of the table `LAYERS` in `eslint.config.js` is one layer (D-129).
 - **Read-model binding:** the binding of a read-model class in `wrangler.jsonc`, for example `USERS_READ_MODEL` (D-129).
-- **Self-test file:** a file in `lint-fixtures/`. It contains lines that break the ESLint rules of D-84, D-129, D-134, and D-135. Each such line has a disable comment (D-129).
+- **Self-test file:** a file in `test/lint-fixtures/`. It contains lines that break the ESLint rules of D-84, D-129, D-134, and D-135. Each such line has a disable comment (D-129).
 - **Import alias:** an import path that starts with `#/`, for example `#/events/UserRegistered.js`. The prefix `#/` stands for the folder `src/`. The field `imports` of `package.json` defines it (D-127).
 - **Worker entry:** `src/index.js`, the `main` file of `wrangler.jsonc` (D-120).
 - **Admin call:** a call of one of these durable-events functions: `stats()`, `listBehind()`, `redeliver()`, `skip()`, or `replay()`.
@@ -70,6 +70,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 - **Store:** a SQLite Durable Object class in `src/stores/` that keeps data that must not be in an event, for example password hashes. The project has one store: `AuthStore` (D-137).
 - **Session:** a log-in of a person on the web. The session cookie contains the session token. The store keeps only the hash of the token (D-137).
 - **API token:** a token in the header `Authorization: Bearer <token>` of an API request. Each person has at most one API token (D-137).
+- **View:** a function in `src/views/` that makes HTML with the tag `html`: a layout, a page view, or a partial. The project has views. The kit has none (D-144).
 
 ## Scope
 
@@ -144,9 +145,9 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
   | durable-migrations | Runs the migrations of each read-model class (D-63). |
 
 - **D-21** A controller makes a message and calls `command()` or `query()`. A controller does not load an aggregate, and it does not read a read model.
-- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). The handler of `forget()` is a second exception. It loads the aggregate to make sure that the aggregate exists. Then it calls `forget()` of the aggregate class, not `save()` (D-73).
+- **D-22** A command handler loads or starts one aggregate, calls one method of the aggregate, and calls `save()`. A command handler for an outside effect is the exception: it uses no aggregate. The example has one such handler: `SendWelcomeEmailHandler` (D-58). The handler of `forget()` is a second exception. It loads the aggregate to make sure that the aggregate exists. Then it calls `forget()` of the aggregate class, not `save()` (D-73). The project calls the method and `save()` in one chain (D-142).
 
-  **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). The handler calls the method of the aggregate and `save()` in two separate statements (D-52).
+  **(detail)** A command handler changes one aggregate only. To change a second aggregate, a reactor dispatches a second command (D-24). The handler calls the method of the aggregate and `save()` in two separate statements (D-52). In the project, the two calls are one chain (D-142).
 
 - **D-23** A query handler reads only read models. It does not load an aggregate.
 - **D-24** Usually, consumers run after `save()`, in the same request. A projection writes a read model. A reactor dispatches a follow-up command. **(detail)** If another request holds the delivery lease of the aggregate, that request delivers the events. After a consumer error, the next `save()` of the aggregate or the cron trigger (D-79) delivers them. Thus, after a response with a 2xx status, a read model can still contain the old data.
@@ -283,7 +284,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
   2. If the route has a body, an inline `z.object()` validates it: `z.object({ ... }).parse(await request.json().catch(() => null))` (D-30, D-37). If the route has a query string, an inline `z.object()` validates it with `.parse(request.query)` (D-30).
   3. The controller makes the message with `new` (D-33).
   4. For a write, the controller calls `command()`. For a read, the controller calls `query()`. The controller catches no error. The function in the option `catch` of the router changes each error into a response (D-40, D-44).
-  5. The controller returns the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-128).
+  5. The controller returns the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-128). In the project, a web controller gives the data to a page view of `src/views/pages/`, and the view makes the page (D-144).
 
   **(detail)** A controller writes `request.params.ulid` inline in the message, with no local constant. A write controller returns one fixed status, for example 201 or 204 (D-34, D-49). The tag `html` escapes each value in the page. Thus a value cannot add HTML to the page (D-128).
 
@@ -295,8 +296,8 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 - **D-128** The HTML pages of the Worker use the tag `html` of the kit, in `src/lib/html.js`. The kit uses no template engine and no escape library. `htmlPage()` sets two headers on each HTML page and each error page of the Worker: `content-security-policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, and `x-content-type-options: nosniff`. **(detail)** The exports of `src/lib/html.js` are `html`, `raw()`, and `htmlPage()`:
   - `html` is the tag of a template literal. It changes the characters `&`, `<`, `>`, `"`, and `'` of each value into HTML entities. It does not escape the result of a second `html` template or of `raw()`. It joins the items of an array. It gives no text for the values `null`, `undefined`, and `false`.
   - `raw()` marks a string as HTML. It is only for HTML that the code makes, never for a value of an end user.
-  - `htmlPage(title, body, status)` returns the response. If `body` is a plain string, `htmlPage()` escapes it. Thus a template without the tag shows its markup as text, and it adds no HTML to the page.
-  - The project adds `layout(user, content)` (D-139) and `redirect(location, headers)` (D-136).
+  - `htmlPage(title, body, status)` returns the response. If `body` is a plain string, `htmlPage()` escapes it. Thus a template without the tag shows its markup as text, and it adds no HTML to the page. The project changes it to `htmlPage(page, status)`. The layout of the project makes the document (D-144).
+  - The project adds `redirect(location, headers)` (D-136). The layout of the project is in `src/views/layouts/app.js` (D-139, D-144).
 
   Some places in a page are not safe with the tag. Thus these rules apply:
   - A value in an attribute is always inside quotes.
@@ -350,7 +351,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
   A consumer file name has no number. The folder of a consumer sets its order (D-124). An event class name and an aggregate class name are stored data. To rename one of them, add the old name to `static formerNames`.
 
 - **D-51** **(detail)** Events are plain classes without zod. durable-events does not run the constructor of a stored event. Thus a check in the constructor does not run when an aggregate loads. The fields of an event have only JSON values, and no field has the name `meta` or `constructor` (durable-events README, section Events).
-- **D-52** An aggregate method returns nothing. The command handler calls the method. Then the handler calls `save()` in a separate statement. **(detail)** The example aggregate `UserAggregateRoot` has these rules:
+- **D-52** An aggregate method returns nothing. The command handler calls the method. Then the handler calls `save()` in a separate statement. In the project, each aggregate method returns the aggregate, and the handler calls the method and `save()` in one chain (D-142). **(detail)** The example aggregate `UserAggregateRoot` has these rules:
   - `register(email)` throws an Error with the code `DOMAIN_RULE` if the aggregate has a `UserRegistered` event already (D-41). The create flow does not get this error, because `start()` returns an aggregate without events.
   - `changeEmail(email)` throws an Error with the code `NOT_FOUND` if the user does not exist (D-41). The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
   - If the email address is the same, `changeEmail()` returns at once and records nothing. Then `save()` stores no event, and the consumers do not run. Thus a repeated `PUT` request gives the same result.
@@ -372,7 +373,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
 - **D-60** Each read model has its own read-model class. The class is a SQLite Durable Object. The example has one read-model class: `UsersReadModel`.
 - **D-61** `wrangler.jsonc` declares the Durable Object classes with the field `exports`, because the test deploy (D-92) passed with this field (fact 25). The fallback was the field `migrations` with `new_sqlite_classes` (fact 11). **(detail)** The bindings are `EVENT_STORE` for `EventStore` and `USERS_READ_MODEL` for `UsersReadModel`. Each read-model class is a named export of its file. The Worker entry exports each Durable Object class by name, because the field `class_name` of a binding names an export of the Worker (fact 27). D-126 gives the place of these exports in the Worker entry.
-- **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. The Worker gets a new stub for each call, for example `env.USERS_READ_MODEL.getByName('global')`. The reason: a stub keeps the error of a failed start (fact 13).
+- **D-62** Each read-model class uses one named instance. **(detail)** The name is `'global'`. The Worker gets a new stub for each call, for example `env.USERS_READ_MODEL.getByName('global')`. The reason: a stub keeps the error of a failed start (fact 13). The project gets each stub with `readModel()` or `store()` of `src/lib/durableObjects.js` (D-143).
 - **D-63** The constructor of a read-model class calls `runMigrations()`. The arguments are `ctx.storage` and the object literal of the migrations (D-64). **(detail)** The call is inside `ctx.blockConcurrencyWhile()`. The constructor does not catch an error from `runMigrations()`. Both rules come from the durable-migrations README.
 - **D-64** The migrations of a read-model class are one object literal in the call of `runMigrations()`, in the constructor of the class. An example is the constructor of `UsersReadModel` in `src/read-models/UsersReadModel.js`. The kit has no file `<Class>.migrations.js`. The read-model test has the constant `migrationNames`. The test compares the names in the table `_migrations` with this constant (D-86).
 
@@ -434,7 +435,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 - **D-81** `worker-configuration.d.ts` comes from `wrangler types`, and it is in the repository. The check script runs `wrangler types --check`. Thus the file must match `wrangler.jsonc`. A local `.dev.vars` or `.env` file can change `worker-configuration.d.ts`. The kit does not add the field `secrets` for this case. `AGENTS.md` and `README.md` refer to the section Secrets of `README.md` (D-93). **(detail)** `.prettierignore` contains `worker-configuration.d.ts`. `wrangler types --check` also compares the workerd version in the header of the file. Thus after a change of `wrangler.jsonc` or an update of `wrangler`, `wrangler types` must run again, for example with `npm run fix` (D-82). Without the field `secrets` in `wrangler.jsonc`, `wrangler types` also reads a local `.dev.vars` file. If this file does not exist, it reads the local `.env` files. If such a file adds names to `worker-configuration.d.ts`, the check script passes locally, but it fails in CI (D-90). A missing export or a syntax error in `src/index.js` also changes `worker-configuration.d.ts`.
 - **D-82** The check script `npm run check` runs `tsc --noEmit` and `wrangler types --check` (D-80, D-81). The work of an agent is done only when this script passes. The script `fix` runs `wrangler types`, `eslint --fix --fix-type problem,suggestion,layout .`, and `prettier --write .`, in this order. It does the automatic corrections before the check script. Thus each recipe ends with `npm run fix` and `npm run check`. The script `test:watch` runs `vitest` in watch mode.
 
-  The option `--fix-type` keeps each unused disable comment. Thus `fix` does not delete the disable comment of a self-test file, and ESLint still reports the error (D-129). An agent or a person deletes an unused disable comment in `test/` with an edit. In `lint-fixtures/`, an agent asks the person first. Each change of the code of the layer rules needs the approval of the person, except a new error code (D-41, D-129). An approved change also includes the deletion of each self-test line that it permits, with its disable comment.
+  The option `--fix-type` keeps each unused disable comment. Thus `fix` does not delete the disable comment of a self-test file, and ESLint still reports the error (D-129). An agent or a person deletes an unused disable comment in `test/` with an edit. In `test/lint-fixtures/`, an agent asks the person first. Each change of the code of the layer rules needs the approval of the person, except a new error code (D-41, D-129). An approved change also includes the deletion of each self-test line that it permits, with its disable comment.
 
   **(detail)** The check script also runs ESLint, the format check, the tests, and the build. If ESLint finds an error that it cannot correct, `fix` stops before Prettier. ESLint runs before Prettier, because a correction of ESLint can change the layout.
 
@@ -451,7 +452,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
   Each selector of the rule finds only the usual form of its mistake. For example, it does not find an error code in a variable. The constant `BASE_SYNTAX` of `eslint.config.js` contains the six selectors. Its third selector contains the list of the error codes of the kit. A project adds each new error code to this list (D-41, D-116).
 
-  The layer rules add more selectors for the files of `src/` (D-129). The self-test file `lint-fixtures/test/base.js` has one line for each of the six mistakes. Each block of a layer gives the six selectors again. Thus the self-test file of the controller also contains five of the six mistakes. The self-test file of the Worker entry contains the sixth mistake (D-129).
+  The layer rules add more selectors for the files of `src/` (D-129). The self-test file `test/lint-fixtures/test/base.js` has one line for each of the six mistakes. Each block of a layer gives the six selectors again. Thus the self-test file of the controller also contains five of the six mistakes. The self-test file of the Worker entry contains the sixth mistake (D-129).
 
   **(detail)** The script `lint` runs ESLint with `--max-warnings 0`. Thus one warning makes the check script fail. The ESLint rule `no-restricted-imports` blocks each import from `zod/*`, for example `zod/mini` (D-32). It also blocks each import from `@cloudflare/vitest-pool-workers` and `@cloudflare/vitest-pool-workers/*` (D-16). The constant `BASE_IMPORT_PATTERNS` contains the groups of this rule. Its third group is `['..', '../', '../*', './*/*']`. It blocks each import that starts with `../`, and each import of the form `./folder/file.js`. The message of this group names the import alias (D-127). The rule does not examine a dynamic `import()`, a JSDoc type, or a glob pattern (fact 30). In `src/`, the rule `no-restricted-syntax` forbids a dynamic `import()`, and only the Worker entry uses `import.meta.glob` (D-129). The kit has no ESLint rule for a JSDoc type. The kit uses the ESLint configuration of Zeg without the configurations `zeg/library` and `zeg/markdown`. The reasons: `zeg/library` forbids `console` in `src/`, and `zeg/markdown` needs `@eslint/markdown`.
 
@@ -482,11 +483,11 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
   ESLint ignores each inline configuration comment in `src/`, for example `/* eslint-disable */`. It reports a warning for each such comment, and this warning makes the script `lint` fail (D-84). Thus a comment cannot stop a rule of this decision. For an exception, the person changes one row of `LAYERS`.
 
-  The self-test files in `lint-fixtures/` have the folders of `src/`. Each block of a layer also applies to the same paths in `lint-fixtures/`, for example `lint-fixtures/src/index.js`. Each line that breaks a rule has a disable comment, and it has only one forbidden name. If a rule does not find such a line, ESLint reports the disable comment as unused, and the script `lint` fails (D-82). A project that adds a row to `LAYERS` also adds a self-test file for the row. D-137 gives the changes of the layer rules that the owner of the project approved.
+  The self-test files in `test/lint-fixtures/` have the folders of `src/`. The folder is in `test/`, because the self-test files are tests of the ESLint configuration. The owner of the project moved it there from the top level (revision 12). Each block of a layer also applies to the same paths in `test/lint-fixtures/`, for example `test/lint-fixtures/src/index.js`. Each line that breaks a rule has a disable comment, and it has only one forbidden name. If a rule does not find such a line, ESLint reports the disable comment as unused, and the script `lint` fails (D-82). A project that adds a row to `LAYERS` also adds a self-test file for the row. D-137, D-143, and D-144 give the changes of the layer rules that the owner of the project approved.
 
   The self-test file of the Worker entry has no line for the form `export { worker as default }`. The self-test line of the default export stays on `export default new ClassEntry()`.
 
-  The self-test files operate only if ESLint reports each unused disable comment as an error, and if ESLint reads `lint-fixtures/`. Thus `AGENTS.md` forbids a change of `linterOptions` and an ignore entry for `lint-fixtures/`.
+  The self-test files operate only if ESLint reports each unused disable comment as an error, and if ESLint reads `test/lint-fixtures/`. Thus `AGENTS.md` forbids a change of `linterOptions` and an ignore entry for `test/lint-fixtures/`.
 
   In a query handler, ESLint does not find a binding that is not a read-model binding. It does not find a projection that writes a second read model, or two calls of `load()` in one command handler. Thus D-22, D-23, and D-124 stay written rules for these forms. It also does not find a reactor that imports a background command. The test `test/consumers/reactors.test.js` finds it (D-59, D-88).
 
@@ -496,7 +497,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
   A small reader in `eslint.config.js` removes a byte order mark, the comments, and the trailing commas of `wrangler.jsonc`. The kit always has a binding of the class `EventStore` (D-61). If the reader finds no such binding, ESLint stops with an error. Thus an error of the reader cannot stop the selector for the binding of the event store.
 
-  The self-test files use the bindings `SELF_TEST_READ_MODEL` and `SELF_TEST_EVENT_STORE`. Thus they do not depend on the bindings of a project. `tsc`, Vitest, and the build do not read `lint-fixtures/`. For a file in no row, ESLint reports the error on line 1. Thus line 1 of such a self-test file is the comment `// eslint-disable-line no-restricted-syntax`. If an approved change makes such a file match a row, the change also deletes this comment.
+  The self-test files use the bindings `SELF_TEST_READ_MODEL` and `SELF_TEST_EVENT_STORE`. Thus they do not depend on the bindings of a project. Some self-test files import modules that do not exist, on purpose. Thus `jsconfig.json` excludes `test/lint-fixtures/`, and `tsc` does not read it. Vitest runs only the files `*.test.js`, and the build does not read the self-test files. For a file in no row, ESLint reports the error on line 1. Thus line 1 of such a self-test file is the comment `// eslint-disable-line no-restricted-syntax`. If an approved change makes such a file match a row, the change also deletes this comment.
 
   The self-test files have these limits:
   - They find only a change that makes one of their lines correct. For example, they do not find a new folder in a row if no line imports a file of this folder.
@@ -508,7 +509,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
 ## Tests
 
-- **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`. A project keeps at least one test file. The reason: without a test file, `vitest run` exits with code 1, and the check script fails (D-82).
+- **D-85** **(detail)** The tests run in one Vitest project, with `@cloudflare/vitest-plugin`, in workerd. `vitest.config.js` uses `cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' } })`. The tests are in `test/`, with the same folders as `src/`. The folder `test/lint-fixtures/` contains no tests. It contains the self-test files of ESLint (D-129). A project keeps at least one test file. The reason: without a test file, `vitest run` exits with code 1, and the check script fails (D-82).
 - **D-86** `test/http/router.test.js` calls `toProblem()` with a fake error for each error of the table of D-43. Thus a new error code of a project gets a row in this table and a test (D-41). The test makes sure that each result agrees with D-42, D-43, D-44, and D-72:
   - the status and the `code`
   - for `VALIDATION`, the member `errors`
@@ -521,7 +522,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
   | Part | Method |
   | --- | --- |
-  | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error |
+  | Aggregate | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error. In the project, the test also makes sure that the method returns the aggregate (D-142). |
   | Consumer | `testEvent()`, then `handle()` |
   | Read-model class | A new instance runs all migrations, and each RPC method works. The names in `_migrations` agree with the constant `migrationNames` of the test file (D-64). |
   | Route | `exports.default.fetch()` from `'cloudflare:workers'`, with a setup file that imports `'cloudflare:test'` (D-88) |
@@ -529,6 +530,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
   | Error page | `toErrorPage()` with a fake error, then the status, the content type, the two headers of `htmlPage()`, and the text of the page. For a `ConsumerError`: the page with status 202. |
   | Authentication guard | `exports.default.fetch()` from `'cloudflare:workers'`: a request to a public route, a request without authentication, and an authenticated request. The kit has no authentication guard (D-135). |
   | Cron | `exports.default.scheduled()` from `'cloudflare:workers'`: `scheduled()` calls `redeliver()` and `stats()` |
+  | Layout | The layout with data, then the text of the result: `test/views/layouts/app.test.js`. The route tests examine the pages and the partials. The kit has no views (D-144). |
 
   The type of `exports.default` has no method `scheduled()`. Thus the cron test casts `exports.default` with JSDoc, first to `unknown` and then to `{ scheduled(): Promise<unknown> }`. This form passes the type check (D-80). The cron test does not import `src/index.js`.
 
@@ -540,7 +542,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
   - If a route has a path ULID and a body, the requests of its 404 test send a body that is valid. One route test sends a body that is not valid and a path value that is not a ULID. The response gets status 400 (D-35).
   - The route test of a `POST` body that is not JSON compares the status and the code `VALIDATION`. It also compares the `path` and the `code` of the issue. It does not compare the message of the issue (D-37). A second route test sends a body that is not JSON to the `PUT` route. The reason: the controller of each route with a body has its own `.catch(() => null)` (D-37).
   - One route test sends a ULID with small letters in the query field `after`, and the response gets status 400 (D-35).
-  - `test/lib/html.test.js` does the tests of the tag `html`, of `raw()`, and of `htmlPage()`. These tests include a value that contains HTML, a body that is a plain string, and the two headers (D-128).
+  - `test/lib/html.test.js` does the tests of the tag `html`, of `raw()`, and of `htmlPage()`. These tests include a value that contains HTML, a body that is a plain string, and the two headers (D-128). The project does the tests of its layout in `test/views/layouts/app.test.js` (D-144).
   - The web route tests examine the two headers on the page of a user and on a 404 error page. One web route test gets the page of a user with the email address `"><img src=x onerror=alert(1)>&'`. The test makes sure that the page contains only the escaped text (D-128).
   - A test of an HTML page does not compare markup across two lines (D-128).
 
@@ -655,14 +657,15 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
     read-models/        X.js for each read-model class
     stores/             AuthStore.js: the store of the authentication (project, D-137)
     middleware/         Zeg middleware functions
-    lib/                html.js: the HTML helpers and the layout; auth.js (project, D-137)
+    lib/                html.js: the HTML helpers; auth.js and durableObjects.js (project, D-137, D-143)
+    views/              layouts/, pages/, and partials/: the HTML of the pages (project, D-144)
   test/                 the same folders as src/
-  lint-fixtures/        the self-test files of the ESLint rules (D-84, D-129)
+    lint-fixtures/      the self-test files of the ESLint rules (D-84, D-129)
   docs/decisions.md     this file
   docs/recipes/         one file for each recipe (D-111)
   ```
 
-- **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). A project puts its authentication guard and its other access checks in `src/http/guards/` (D-135). The project adds the helpers of the authentication in `src/lib/auth.js` (D-137). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
+- **D-121** Helpers are in `src/lib/`. The kit has only the HTML helpers, in `src/lib/html.js` (D-128). The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-30, D-41, D-48, D-72). A project puts its authentication guard and its other access checks in `src/http/guards/` (D-135). The project adds the helpers of the authentication in `src/lib/auth.js` (D-137), and the helpers of the stubs in `src/lib/durableObjects.js` (D-143). The views of the project are in `src/views/` (D-144). **(detail)** Only Zeg pairs are in `src/commands/` and `src/queries/`. The reason: Zeg stops the Worker if a file in its glob output is not part of a pair (fact 4). `src/http/` contains only the routers, the routes, the controllers, the problem responses, and the error pages (D-120). The glob folders of Zeg and of durable-events are different folders, because the two libraries need different glob forms (fact 3).
 - **D-122** **(detail)** The kit keeps at least one pair in `src/commands/` and one in `src/queries/`. If a project removes all pairs of one kind, it must also remove the option of that kind from `Zeg()`. The reason: Zeg stops the Worker for a glob output with no files (fact 4).
 - **D-123** **(detail)** Each glob reads only the top level of its glob folder (`*.js`). The glob of the consumers has two patterns: `./consumers/projections/*.js` and `./consumers/reactors/*.js`. Zeg and durable-events do not get a file in a subfolder of a glob folder. The patterns of `import.meta.glob` stay relative, in `src/index.js` and in the tests. The import alias does not apply to them (D-127). The keys of a hand-written glob output also stay relative, for example the key `'../src/commands/SendWelcomeEmailHandler.js'` in `test/index.test.js` (D-89). A glob with an alias operates, but its keys have a different form (fact 29).
 - **D-124** The folder of a consumer sets its order. Each projection runs before each reactor. The file names have no numbers (D-50). **(detail)** durable-events sorts the paths of a glob by character code (durable-events `src/config.js`). The path `./consumers/projections/` comes before the path `./consumers/reactors/`. In one folder, the consumers run in the order of their file names. A consumer does not depend on another consumer in the same folder. The durable-events README gives numbers in the file names. The kit does not need these numbers. A projection writes only its own read model. A reactor uses only the event, not a read model (durable-events README, section Consumers).
@@ -682,7 +685,7 @@ This copy of the file is in the project morning-fire-todo. The section "Project:
 
 ## Project: morning-fire-todo
 
-The project morning-fire-todo is a copy of the kit. It is a todo app with HTML pages for people and a JSON API with tokens. The owner made these decisions in two rounds of questions on 2026-12-19. The answers of the owner have no mark. The details have the mark **(detail)**.
+The project morning-fire-todo is a copy of the kit. It is a todo app with HTML pages for people and a JSON API with tokens. The owner made these decisions in two rounds of questions on 2026-12-19. D-142 to D-144 come from the polishing of revision 12, on 2026-12-21. The answers of the owner have no mark. The details have the mark **(detail)**.
 
 - **D-136** The web pages use HTML forms and no script. A form uses the method `POST`. After a change, a web route returns status 303 with the header `Location`. Then the browser gets the next page with the method `GET`. This rule replaces status 201 of D-34 and status 204 of D-49 for a web route. The API routes keep the status codes of D-34 and D-49. **(detail)** These rules apply:
   - A web controller validates a form with an inline `z.object()`: `z.object({ ... }).parse(await request.formData().then((form) => Object.fromEntries(form)).catch(() => null))`. A body that is not a form becomes `null`. Then zod refuses it, and the response gets status 400 (D-37).
@@ -695,6 +698,11 @@ The project morning-fire-todo is a copy of the kit. It is a todo app with HTML p
   - The error page of status 400 gives each field that is not valid, with the message of zod.
 - **D-137** A person logs in on the web with an email address and a password. A session cookie identifies the person on the web routes. An API token identifies the person on the API routes. Each person has at most one API token. A new API token replaces the old API token. There is no list of the API tokens. **(detail)** These rules apply:
   - The store `AuthStore` in `src/stores/AuthStore.js` keeps the password hashes, the sessions, and the API tokens. One instance, `'global'`, keeps all data. These values are not in an event, because the durable-events README forbids secrets in an event. durable-migrations runs the migrations of the store (D-63, D-64).
+  - In revision 12, the owner examined the store again and kept it. The event store cannot do the work of the store, for four reasons:
+    - A hash is a secret, and an event is permanent. Each consumer and each replay gets the event. A new hash algorithm cannot change an old event. Thus the password hash is not in `UserRegistered`.
+    - The table `accounts` makes an email address unique across the aggregates with one insert (D-53).
+    - A log-out or a new API token has an effect at once. A read model can have old data (D-24).
+    - Each log-in and each log-out would add an event. `load()` applies all events of an aggregate, and durable-events has no snapshots.
   - The table `accounts` makes each email address unique, without regard to the case of the letters. `RegisterUserHandler` adds the account before it saves the new user. If an account has the email address, the handler throws an Error with the code `DOMAIN_RULE`, and the response gets status 409. This reservation replaces the limit of D-53.
   - `src/lib/auth.js` contains the helpers. A password hash is PBKDF2 with SHA-256, 100000 iterations, and a random salt of 16 bytes. workerd refuses more than 100000 iterations. `crypto.subtle.timingSafeEqual()` compares the hashes.
   - For an unknown email address, `StartSessionHandler` also derives a hash. Thus the time of the response does not show if an account has the email address.
@@ -706,15 +714,15 @@ The project morning-fire-todo is a copy of the kit. It is a todo app with HTML p
   - The guard puts `{ ulid, email }` on `request.user`, and the hash of the token on `request.tokenHash`. A controller puts `request.user.ulid` into the message (D-114). `endSessionController` puts `request.tokenHash` into `EndSession`.
   - A controller does not use `env` (D-26). Thus the sign-up, the log-in, the log-out, and the changes of the API token are commands. The command handlers write the store. The command handlers and the authentication guard read it.
   - The binding of the store is `AUTH_STORE`. The class name does not end in `ReadModel`. Thus ESLint does not use the rules of a read-model binding for it (D-129).
-  - The owner approved these changes of the layer rules (D-129): the row `store` for `src/stores/*.js`, with the syntax rules of a read-model class; the row `authentication guard` of `AGENTS.md`, with the import of `#/lib/*.js`; the import of `#/stores/*.js` in the row of the Worker entry; the import of `#/http/guards/*.js` in the row `router`; and the import of `#/lib/*.js` in the row `command handler`. The self-test files are `lint-fixtures/src/stores/SelfTestStore.js` and `lint-fixtures/src/http/guards/authentication.js`.
+  - The owner approved these changes of the layer rules (D-129): the row `store` for `src/stores/*.js`, with the syntax rules of a read-model class; the row `authentication guard` of `AGENTS.md`, with the import of `#/lib/*.js`; the import of `#/stores/*.js` in the row of the Worker entry; the import of `#/http/guards/*.js` in the row `router`; and the import of `#/lib/*.js` in the row `command handler`. The self-test files are `test/lint-fixtures/src/stores/SelfTestStore.js` and `test/lint-fixtures/src/http/guards/authentication.js`.
 - **D-138** The project has two more error codes: `UNAUTHENTICATED` and `INVALID_CREDENTIALS`. Both get status 401 (D-41, D-43). **(detail)** These rules apply:
   - `UNAUTHENTICATED`: the authentication guard refuses the request. On the API, the response is a problem response with status 401. On the web, the response has status 303 and the header `Location: /login`. It is not an error page.
   - `INVALID_CREDENTIALS`: `StartSessionHandler` finds no account for the email address, or the password is not correct. The text of the error is the same for the two cases.
   - Each problem response with status 401 has the header `WWW-Authenticate: Bearer`, because RFC 9110 requires it. An error page with status 401 does not have this header, because the web uses no HTTP authentication scheme. Only `POST /login` gives this error page.
   - `TITLES` in `src/http/router.js` has the entry `401: 'Unauthorized'`.
-- **D-139** Each page and each error page has one layout: `layout(user, content)` of `src/lib/html.js`. The layout has a header with the name of the app and the links. The content is in the element `main`. **(detail)** These rules apply:
+- **D-139** Each page and each error page has one layout: `appLayout({ title, user }, content)` of `src/views/layouts/app.js` (D-144). The layout has a header with the name of the app and the links. The content is in the element `main`. **(detail)** These rules apply:
   - With a user, the header has the links to the todos and to the account page, and a form to log out. Without a user, it has the links to log in and to sign up.
-  - `htmlPage()` adds the style sheet `/styles.css` and the icon `/favicon.svg` of `public/` to each page. The Content-Security-Policy permits these files, because they have the same origin (D-128).
+  - The layout adds the style sheet `/styles.css` and the icon `/favicon.svg` of `public/` to each page. The Content-Security-Policy permits these files, because they have the same origin (D-128).
   - The style sheet has only a light color scheme. It sets `color-scheme: light`. Thus the browser also shows its own controls in light colors. The pages have no inline style.
 - **D-140** The todos are the feature of the project. A person can add a todo, list the todos, change the title of a todo, mark a todo as done or as not done, and delete a todo. Each feature is on the web and on the API. **(detail)** These rules apply:
   - The aggregate is `TodoAggregateRoot`. Its events are `TodoAdded`, `TodoRenamed`, `TodoCompleted`, `TodoReopened`, and `TodoDeleted`.
@@ -725,6 +733,38 @@ The project morning-fire-todo is a copy of the kit. It is a todo app with HTML p
   - The project keeps the user part of the example for the accounts: `UserAggregateRoot` with `register()`, `UsersProjection`, `UsersReadModel` with `addUser()` and `getUser()`, `GetUser`, `RegisterUser`, and `WelcomeEmailReactor`. The project removed the API routes of the users, `ChangeUserEmail`, `UserEmailChanged`, `ListUsers`, and the web route `GET /users/:ulid`. D-45, `AGENTS.md`, and the recipes still use these names as patterns (D-116).
   - The API routes need an API token. The sign-up, the log-in, and the changes of the API token are only on the web. `README.md` gives all routes (D-78).
 - **D-141** `package.json` has a second entry in the field `imports`: `"#test/*": "./test/*"`. The helper `test/session.js` uses it, because the route tests of more than one test folder use this helper (D-127). **(detail)** `newSession()` writes an account, a session, an API token, and the row of the user directly to the store and to the read model. It returns the session cookie and the header `Authorization`. Thus a route test needs no sign-up and no log-in (D-86).
+- **D-142** Each method of an aggregate returns the aggregate. Thus a command handler calls the method and `save()` in one chain. For a new aggregate, the chain starts with `start()`: `await TodoAggregateRoot.start(todoUlid).add(userUlid, title).save();`. For a stored aggregate, the handler loads the aggregate in a separate statement: `const todo = await TodoAggregateRoot.load(todoUlid);`. Then it calls `await todo.complete(userUlid).save();`. In the project, this rule replaces the rule of D-52 that a method returns nothing and that `save()` is a separate statement. **(detail)** These rules apply:
+  - The types of durable-events permit the chain. `start()` returns the aggregate, `recordThat()` returns `this`, and `save()` returns a promise of the aggregate. `load()` returns a promise of the aggregate. Thus the handler waits for `load()` before the chain.
+  - A method that makes a change returns `this.recordThat(...)`. A method that makes no change returns `this` at once, and it records nothing (D-52).
+  - Each method has the JSDoc `@returns {this}`. If a method returns nothing, `tsc` refuses the call of `save()` on its result (D-80). The ESLint rule `consistent-return` refuses a method that returns a value in one path and nothing in another path (D-83). Thus no new layer rule is necessary.
+  - A chain contains one method of the aggregate and then `save()`, because a command handler calls one method (D-22). ESLint does not find a chain with two methods.
+  - An aggregate test makes sure that each method returns the aggregate, for example `expect(todo.complete(owner)).toBe(todo)` (D-86).
+  - The handler of `forget()` does not change (D-73).
+- **D-143** The query handlers, the projections, the command handlers, and the authentication guard get each stub with a helper of `src/lib/durableObjects.js`. `readModel(namespace, name)` gets the stub of a read model, and `store(namespace, name)` gets the stub of a store. Without a name, the stub is of the instance `'global'`. An example is `readModel(env.USERS_READ_MODEL).getUser(userUlid)`. In `src/`, only these helpers call `getByName()`. **(detail)** These rules apply:
+  - Each call of a helper gets a new stub, because a stub keeps the error of a failed start (D-62, fact 13).
+  - The two helpers have the same code. The two names show the kind of the binding in the code.
+  - The JSDoc template of the helpers keeps the types of the RPC methods. Thus `tsc` finds a wrong method name or a wrong field of an argument (D-80).
+  - A caller gives a name only for a read model with one instance for each key, for example one instance for each user. This form is a shard. Each event of the projection and each query message of such a read model must contain the key.
+  - `UsersReadModel` can use the ULID of the user as the key. `TodosReadModel` cannot, because four of the five todo events have no ULID of the owner (D-140). Thus each read model of the project keeps the instance `'global'`.
+  - A new instance is empty. After a change to shards, a person runs `replay()` to fill the new instances (D-04, D-73, D-91).
+  - The store `AuthStore` keeps the instance `'global'`. The table `accounts` makes an email address unique, and only one instance can do this (D-137).
+  - The read-model tests and the store test do not use the helpers. Each test gets a new instance with `getByName(ulid())` (D-86).
+  - The owner approved these changes of the layer rules (D-129): the import of `#/lib/durableObjects.js` in the rows `query handler` and `projection`. The rows `command handler` and `authentication guard` can import `#/lib/*.js` already (D-137). The self-test files of the rows `query handler` and `projection` import the helper. Each of them also has a forbidden import of another file of `src/lib/`.
+  - The owner also approved the selector `getByName` in `SRC_SYNTAX` and the new row `stub helpers` for `src/lib/durableObjects.js`. The selector finds a call of `getByName()` in each file of `src/`. The row `stub helpers` removes the selector with `allow`, and the row `helper` does not examine `src/lib/durableObjects.js`. The self-test file of the row is `test/lint-fixtures/src/lib/durableObjects.js`. The self-test files of the rows `query handler`, `projection`, `authentication guard`, and `helper` each have a forbidden call of `getByName()`.
+  - The selector finds only the usual form `namespace.getByName(name)` (D-84). It does not find `idFromName()` with `get()`.
+- **D-144** The HTML of the pages is in `src/views/`, not in the controllers. `src/views/layouts/` contains the layouts, `src/views/pages/` contains one page view for each page, and `src/views/partials/` contains the parts of the pages. A web controller gives the data to a page view, and it returns the page with `htmlPage()`. An example is `htmlPage(todosPage({ user: request.user, todos, limit, after, next }))`. **(detail)** These rules apply:
+  - A view is a function. It gets all data in one object argument, and it returns the result of the tag `html` (D-128). A layout gets the content as a second argument.
+  - The layout `appLayout({ title, user }, content)` makes the full HTML document: the element `head`, the header with the links, and the content in the element `main` (D-139).
+  - `htmlPage(page, status = 200)` returns the response with the headers of D-128. It does not make the document. If `page` is a plain string, `htmlPage()` escapes it.
+  - The router returns each error page with the page view `errorPage()` (D-42). The partial `fieldErrors()` gives the fields that are not valid (D-136).
+  - A page view has the name of the page and `Page`, for example `todosPage` in `src/views/pages/todos.js`. A layout has the name of the layout and `Layout`, for example `appLayout` in `src/views/layouts/app.js`. A partial has a noun, for example `todoItem` in `src/views/partials/todoItem.js`.
+  - A part that only one page uses stays in its page view. A part that more than one page can use goes into a partial.
+  - A web controller and the router make no HTML. They import a page view, and `htmlPage()` and `redirect()` of `src/lib/html.js`.
+  - The owner approved the constant `NO_HTML_SYNTAX` in `eslint.config.js`. It finds an import of `html` or `raw` from `#/lib/html.js`, and a namespace import of this file. `CONTROLLER_SYNTAX` contains it, and the row `router` uses it. The self-test files of the rows `controller` and `router` have these forbidden imports. ESLint does not find HTML in a plain string. This part stays a written rule.
+  - The owner approved these changes of the layer rules (D-129): the new row `view` for `src/views/*/*.js`, and the import of `#/views/pages/*.js` in the rows `controller` and `router`. A view imports only `#/lib/html.js` and other views. Thus a view does not dispatch, uses no binding, and gets all data from its caller. A controller and the router import no layout and no partial.
+  - A view file is one level below `src/views/`. A file directly in `src/views/`, or in a subfolder of a folder of `src/views/`, is in no row.
+  - The self-test files are `test/lint-fixtures/src/views/pages/selfTest.js`, `test/lint-fixtures/src/views/Orphan.js`, and `test/lint-fixtures/src/views/pages/sub/Nested.js`. The self-test files of the rows `controller` and `router` have a forbidden import of the layout.
+  - The test of the layout is `test/views/layouts/app.test.js`. The route tests examine the pages and the partials (D-86).
 
 ## Facts
 
@@ -960,3 +1000,10 @@ The facts come from the examination of the libraries, from the spike, from the r
   - New section "Project: morning-fire-todo" with D-136 to D-141: the web forms, the authentication, the two error codes, the layout, the todos, and the alias for `test/`.
   - New terms: store, session, and API token.
   - D-05, D-34, D-41, D-43, D-44, D-45, D-48, D-49, D-53, D-78, D-120, D-121, D-127, D-128, and D-129 refer to the decisions of the project.
+- Revision 12, 2026-12-21: the polishing of the project. The changes:
+  - The self-test files moved from `lint-fixtures/` to `test/lint-fixtures/`. The constant `FIXTURES` in `eslint.config.js` changed with them, and `jsconfig.json` excludes the folder (D-85, D-120, D-129, D-137). The entries of the earlier revisions keep the old path.
+  - New decisions D-142 to D-144: the chain of an aggregate method and `save()`, the helpers `readModel()` and `store()`, and the views in `src/views/`.
+  - New layer rules: the selector `getByName`, the row `stub helpers`, the row `view`, and the constant `NO_HTML_SYNTAX` (D-129, D-143, D-144).
+  - `layout(user, content)` of `src/lib/html.js` became `appLayout({ title, user }, content)` of `src/views/layouts/app.js`. `htmlPage(title, body, status)` became `htmlPage(page, status)` (D-128, D-139).
+  - D-22, D-48, D-52, D-62, D-86, D-120, D-121, D-128, D-129, and D-139 refer to the new decisions. D-137 gives the reasons for the store.
+  - New term: view.

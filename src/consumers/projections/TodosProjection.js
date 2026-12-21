@@ -6,6 +6,7 @@ import TodoCompleted from '#/events/TodoCompleted.js';
 import TodoDeleted from '#/events/TodoDeleted.js';
 import TodoRenamed from '#/events/TodoRenamed.js';
 import TodoReopened from '#/events/TodoReopened.js';
+import { readModel } from '#/lib/durableObjects.js';
 
 export default class TodosProjection extends EventConsumer {
   /** @param {import('durable-events').Recorded} event */
@@ -14,7 +15,7 @@ export default class TodosProjection extends EventConsumer {
     const version = event.meta.version;
     switch (true) {
       case event instanceof TodoAdded:
-        await env.TODOS_READ_MODEL.getByName('global').addTodo({
+        await readModel(env.TODOS_READ_MODEL).addTodo({
           ulid,
           ownerUlid: event.ownerUlid,
           title: event.title,
@@ -22,7 +23,7 @@ export default class TodosProjection extends EventConsumer {
         });
         break;
       case event instanceof TodoRenamed:
-        await env.TODOS_READ_MODEL.getByName('global').putTodoTitle({
+        await readModel(env.TODOS_READ_MODEL).putTodoTitle({
           ulid,
           title: event.title,
           version,
@@ -30,14 +31,14 @@ export default class TodosProjection extends EventConsumer {
         break;
       case event instanceof TodoCompleted:
       case event instanceof TodoReopened:
-        await env.TODOS_READ_MODEL.getByName('global').putTodoDone({
+        await readModel(env.TODOS_READ_MODEL).putTodoDone({
           ulid,
           done: event instanceof TodoCompleted,
           version,
         });
         break;
       case event instanceof TodoDeleted:
-        await env.TODOS_READ_MODEL.getByName('global').markTodoDeleted({ ulid, version });
+        await readModel(env.TODOS_READ_MODEL).markTodoDeleted({ ulid, version });
         break;
     }
   }

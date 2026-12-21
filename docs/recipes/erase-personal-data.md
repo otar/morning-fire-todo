@@ -68,7 +68,7 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
      if (aggregateType !== 'UserAggregateRoot') {
        return;
      }
-     await env.USERS_READ_MODEL.getByName('global').deleteUser(aggregateUlid);
+     await readModel(env.USERS_READ_MODEL).deleteUser(aggregateUlid);
    }
    ```
 
@@ -189,9 +189,8 @@ After `forget()`, `load()` and `save()` of this ULID throw an error with the cod
       await projection.forget(userUlid, 'UserAggregateRoot');
       await projection.forget(otherUlid, 'OtherAggregateRoot');
 
-      const readModel = env.USERS_READ_MODEL.getByName('global');
-      expect(await readModel.getUser(userUlid)).toBeNull();
-      expect(await readModel.getUser(otherUlid)).toEqual({
+      expect(await readModel(env.USERS_READ_MODEL).getUser(userUlid)).toBeNull();
+      expect(await readModel(env.USERS_READ_MODEL).getUser(otherUlid)).toEqual({
         ulid: otherUlid,
         email: 'a@example.com',
         name: null,

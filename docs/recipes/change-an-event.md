@@ -52,10 +52,10 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
-    In `changeName()`, the call of `recordThat()`. The method still returns nothing (D-52):
+    In `changeName()`, the call of `recordThat()`. The method still returns the aggregate (D-52, D-142):
 
     ```js
-    this.recordThat(new UserDisplayNameChanged({ displayName: name }));
+    return this.recordThat(new UserDisplayNameChanged({ displayName: name }));
     ```
 
     In `applyEvents()`, the case that replaces the case of `UserNameChanged`:
@@ -69,8 +69,8 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `src/commands/ChangeUserNameHandler.js`, the comment:
 
     ```js
-    // Loads a user, calls changeName(), and calls save(). The user records UserDisplayNameChanged
-    // (D-22). The handler returns nothing (D-29).
+    // Loads a user. Then it calls changeName() and save() in one chain. The user records
+    // UserDisplayNameChanged (D-22, D-142). The handler returns nothing (D-29).
     ```
 
     `src/consumers/projections/UsersProjection.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
@@ -83,7 +83,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
 
     ```js
     case event instanceof UserDisplayNameChanged:
-      await env.USERS_READ_MODEL.getByName('global').putUserName({
+      await readModel(env.USERS_READ_MODEL).putUserName({
         ulid: event.meta.aggregateUlid,
         name: event.displayName,
         version: event.meta.version,
@@ -116,7 +116,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
         new UserRegistered({ email: 'a@example.com' }),
       ]);
 
-      user.changeName('Ada');
+      expect(user.changeName('Ada')).toBe(user);
 
       expect(user.unsavedEvents).toHaveLength(1);
       expect(user.unsavedEvents[0]).toBeInstanceOf(UserDisplayNameChanged);

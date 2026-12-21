@@ -8,7 +8,7 @@ morning-fire is a starter kit for one Cloudflare Worker in JavaScript (D-01). Th
 
 The kit contains a JSON API under `/api`, web routes outside `/api`, static assets from `public/`, the example, and tests (D-01). The example is the users feature: the aggregate `UserAggregateRoot`, its API routes, and its web route (D-45, D-52).
 
-This project is morning-fire-todo, a copy of the kit. It is a todo app with HTML pages for people and a JSON API with API tokens. The project adds the authentication, the store `AuthStore`, the todos, and the layout of the pages. Its decisions are D-136 to D-141 in `docs/decisions.md`. The project removed the API routes of the users and the web route `GET /users/:ulid`. The rules and the recipes still use the names of the example as patterns (D-116, D-140).
+This project is morning-fire-todo, a copy of the kit. It is a todo app with HTML pages for people and a JSON API with API tokens. The project adds the authentication, the store `AuthStore`, the todos, the views of the pages, and the helpers of the stubs. Its decisions are D-136 to D-144 in `docs/decisions.md`. The project removed the API routes of the users and the web route `GET /users/:ulid`. The rules and the recipes still use the names of the example as patterns (D-116, D-140).
 
 The kit uses Vite with `@cloudflare/vite-plugin`, Zeg, zod, durable-events, durable-migrations, and itty-router (D-02). All source files and test files are `.js` files. TypeScript is only a tool for type checks (D-03, D-80).
 
@@ -48,7 +48,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Worker entry:** `src/index.js` (D-120).
 - **Read model:** the data that query handlers read. **Read-model class:** the SQLite Durable Object class that keeps one read model (D-60). **Read-model binding:** the binding of a read-model class in `wrangler.jsonc`, for example `USERS_READ_MODEL` (D-129).
 - **Layer:** a kind of file in `src/`, for example the controllers or the aggregates. Each row of the table `LAYERS` in `eslint.config.js` is one layer (D-129).
-- **Self-test file:** a file in `lint-fixtures/`. Each line in it that breaks a rule of D-84, D-129, D-134, or D-135 has a disable comment (D-129).
+- **Self-test file:** a file in `test/lint-fixtures/`. Each line in it that breaks a rule of D-84, D-129, D-134, or D-135 has a disable comment (D-129).
 - **Instance:** one Durable Object of a Durable Object class, with its own storage. An example is the instance `'global'` of `UsersReadModel` (D-62).
 - **Version guard:** a condition of a read-model write. The write changes a row only if the version of the event is higher than the version in the row (D-56).
 - **Projection:** a consumer that writes a read model. Its file is in `src/consumers/projections/` (D-124). **Reactor:** a consumer that dispatches a follow-up command. Its file is in `src/consumers/reactors/` (D-124).
@@ -63,6 +63,7 @@ This file uses the terms of `docs/decisions.md`, section Terms. Each item has on
 - **Store:** a SQLite Durable Object class in `src/stores/` that keeps data that must not be in an event, for example password hashes. The project has one store: `AuthStore` (D-137).
 - **Session:** a log-in of a person on the web. The session cookie contains the session token (D-137).
 - **API token:** a token in the header `Authorization: Bearer <token>` of an API request. Each person has at most one API token (D-137).
+- **View:** a function in `src/views/` that makes HTML with the tag `html`: a layout, a page view, or a partial. The kit has no views (D-144).
 
 ## Scripts
 
@@ -164,8 +165,9 @@ Obey each line of this checklist in each change. The [Recipes](#recipes) apply t
 - Keep the patterns of `import.meta.glob` relative. Keep the keys of a hand-written glob output relative (D-89, D-123).
 - Put each projection in `src/consumers/projections/` and each reactor in `src/consumers/reactors/` (D-124). Do not put a file directly in `src/consumers/`. No glob reads it (D-123).
 - Put only pairs in `src/commands/` and `src/queries/`: `X.js` and `XHandler.js` (D-121).
-- Put the helpers in `src/lib/`. The kit has only the HTML helpers in `src/lib/html.js` (D-121, D-128). The project also has the helpers of the authentication in `src/lib/auth.js` (D-137).
-- Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers and the authentication guard use the binding of a store.
+- Put the helpers in `src/lib/`. The kit has only the HTML helpers in `src/lib/html.js` (D-121, D-128). The project also has the helpers of the authentication in `src/lib/auth.js` (D-137), and the helpers of the stubs in `src/lib/durableObjects.js` (D-143).
+- Put each view in `src/views/layouts/`, `src/views/pages/`, or `src/views/partials/`. Do not put a file directly in `src/views/` or in a subfolder of these folders (D-129, D-144).
+- Put each store in `src/stores/`. A store obeys the rules of a read-model class, and the row `store` of `LAYERS` examines it (D-129, D-137). Only the command handlers and the authentication guard use the binding of a store. Get its stub with `store()` of `src/lib/durableObjects.js`, for example `store(env.AUTH_STORE)` (D-143).
 - The kit has no helpers for the controllers, no shared zod schemas, and no helper file for the errors or for the log lines (D-121).
 - Put the Zeg middleware functions in `src/middleware/` (D-70).
 - If the project keeps no pair in `src/commands/` or `src/queries/`, remove the option of that kind from `Zeg()` (D-122). Zeg stops the Worker for a glob output with no files.
@@ -190,10 +192,10 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 - If a new file of `src/` matches no row, ask the person for its row. An example is a file in a new folder of `src/` (D-129).
 - If a task needs a new import in a layer, for example a new package, ask the person (D-129).
 - After the person approves a change of the code of the layer rules, also change the self-test files. Do this in the same change. Remove each self-test line that the changed layer rules permit, with its disable comment (D-129). If the change makes a self-test file in no row match a row, remove the comment on line 1. The approval of the change includes these deletions (D-129).
-- If the person approves a new row, add a self-test file for it. Put the file in `lint-fixtures/`, at a path that the files of the row match. For example, put the self-test file of the authentication guard in `lint-fixtures/src/http/guards/` (D-129).
+- If the person approves a new row, add a self-test file for it. Put the file in `test/lint-fixtures/`, at a path that the files of the row match. For example, put the self-test file of the authentication guard in `test/lint-fixtures/src/http/guards/` (D-129).
 - In a self-test file, put only one forbidden name on each line that breaks a rule. Put a disable comment before each such line (D-129).
 - For a self-test file in no row, put the comment `// eslint-disable-line no-restricted-syntax` on line 1. ESLint reports such a file on line 1 (D-129).
-- If ESLint reports an unused disable comment in `lint-fixtures/`, `eslint.config.js` permits too much, for example in a row of `LAYERS`. Ask the person. Do not delete the comment without an approved change of the code of the layer rules (D-129).
+- If ESLint reports an unused disable comment in `test/lint-fixtures/`, `eslint.config.js` permits too much, for example in a row of `LAYERS`. Ask the person. Do not delete the comment without an approved change of the code of the layer rules (D-129).
 - If ESLint reports an unused disable comment in `test/`, delete the comment with an edit. Do not use `eslint --fix` for it (D-82).
 - Do not import a handler. In a controller or a reactor, dispatch its message with `command()` or `query()` (D-25, D-129).
 - Use a read-model binding only in a query handler and in a projection (D-21, D-23, D-124, D-129). ESLint reads these bindings from `wrangler.jsonc`.
@@ -224,7 +226,7 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
   2. If the route has a body, validate it with an inline `z.object()`: `z.object({ ... }).parse(await request.json().catch(() => null))` (D-30, D-37). If the route has a query string, validate it with an inline `z.object()` and `.parse(request.query)` (D-30).
   3. Make the message with `new`. Put all request data that the handler needs into the message (D-26, D-33). Write `request.params.ulid` inline in the message, with no local constant (D-48).
   4. For a write, call `command()`. For a read, call `query()`. Do not call both in one controller (D-135). Do not catch an error in the controller. The option `catch` of the router changes each error into a response (D-40, D-48).
-  5. Return the response. An API controller returns JSON. A web controller makes the body of the page with the tag `html`, and returns the page with `htmlPage()` of `src/lib/html.js` (D-48, D-128).
+  5. Return the response. An API controller returns JSON. A web controller gives the data of the page to a page view of `src/views/pages/`, and returns the page with `htmlPage()` of `src/lib/html.js`. An example is `htmlPage(accountPage({ user: request.user, account }))` (D-48, D-128, D-144).
 - In a web controller, validate a form with an inline `z.object()`: `z.object({ ... }).parse(await request.formData().then((form) => Object.fromEntries(form)).catch(() => null))` (D-136).
 - Give each web route for a change the method `POST`. An HTML form cannot send `PUT` or `DELETE`. Thus give the route a path for its action, for example `POST /todos/:ulid/delete` (D-136).
 - After a change, return `redirect()` of `src/lib/html.js`, with status 303 and the path of the next page. This rule also applies to a web route for a create (D-34, D-49, D-136).
@@ -256,9 +258,16 @@ Each row of the table `LAYERS` in `eslint.config.js` is a layer: a kind of file 
 
 #### HTML pages
 
-The web controllers and the router make each HTML page with the tag `html` and with `htmlPage()` of `src/lib/html.js` (D-48, D-128). Obey these rules for each HTML page:
+The views in `src/views/` make the HTML of each page with the tag `html`. The web controllers and the router return the page with `htmlPage()` of `src/lib/html.js` (D-48, D-128, D-144). Obey these rules for each HTML page:
 
-- Put the content of each page into `layout(request.user, content)` of `src/lib/html.js`. The error pages also use the layout (D-139).
+- Write the HTML of each page in a page view in `src/views/pages/`. Do not write HTML in a controller or in the router (D-144). In these files, ESLint refuses the import of `html` and `raw` from `#/lib/html.js`.
+- In a page view, put the content into the layout `appLayout({ title, user }, content)` of `src/views/layouts/app.js`. The error pages also use the layout (D-139, D-144).
+- Give a view all its data in one object argument. A layout gets the content as a second argument (D-144).
+- In a view, import only `#/lib/html.js` and other views. A view does not dispatch, and it uses no binding (D-129, D-144).
+- In a controller and in the router, import only a page view. Do not import a layout or a partial (D-129, D-144).
+- Put a part that more than one page can use into a partial in `src/views/partials/`. Keep a part of one page in its page view (D-144).
+- Name a page view with the name of the page and `Page`, for example `accountPage` in `src/views/pages/account.js`. Name a layout with its name and `Layout`, for example `appLayout`. Name a partial with a noun, for example `todoItem` (D-144).
+- Give `htmlPage()` the page and the status: `htmlPage(page, status)`. It sets the status and the headers. The layout makes the document (D-128, D-144).
 - Use HTML forms and links only. The pages have no script (D-136).
 
 - Put a value in an attribute only inside quotes (D-128).
@@ -268,7 +277,7 @@ The web controllers and the router make each HTML page with the tag `html` and w
 - Validate a URL value with zod. The tag `html` does not examine the scheme of a URL, for example `javascript:` (D-128).
 - Put CSS and scripts in files in `public/`. If a project needs more sources, change the constant of the headers in `src/lib/html.js` (D-128).
 
-The tag `html` escapes each value of a template. It does not escape the result of a second `html` template or of `raw()`. It joins the items of an array. It gives no text for the values `null`, `undefined`, and `false`. If the body of a page is a plain string, `htmlPage()` escapes it. Thus a template without the tag shows its markup as text (D-128).
+The tag `html` escapes each value of a template. It does not escape the result of a second `html` template or of `raw()`. It joins the items of an array. It gives no text for the values `null`, `undefined`, and `false`. If the page is a plain string, `htmlPage()` escapes it. Thus a template without the tag shows its markup as text (D-128).
 
 `htmlPage()` sets two headers on each HTML page and each error page: `content-security-policy` and `x-content-type-options`. The policy blocks each inline `script` element, each `style` element, each `style` attribute, and each file from another origin. The JSON responses and the static assets do not get these two headers. The kit has no file `public/_headers` (D-78, D-128).
 
@@ -364,7 +373,10 @@ The rules of the project (D-137, D-138):
 - In a handler, import `env` from `'cloudflare:workers'` for the bindings (D-26).
 - In a command handler, do not use a read-model binding or the binding of the event store. A command handler can use each other binding, and it can call `fetch()` (D-54, D-129).
 - Do not call `command()` or `query()` in a handler (D-25).
-- In a command handler, load or start one aggregate. Call one method of the aggregate. Then call `save()` in a separate statement, for example `await user.save();` (D-22, D-52).
+- In a command handler, load or start one aggregate. Call one method of the aggregate and `save()` in one chain (D-22, D-142):
+  - For a new aggregate, write the chain from `start()`: `await UserAggregateRoot.start(userUlid).register(email).save();`
+  - For a stored aggregate, load it in a separate statement: `const user = await UserAggregateRoot.load(userUlid);`. Then write `await user.changeEmail(email).save();`
+- Do not call two methods of the aggregate in one chain. ESLint does not find this mistake (D-22, D-142).
 - In a command handler, import only one aggregate class. ESLint refuses a second import from `#/aggregates/` (D-22, D-129).
 - For `forget()`, see [Erase personal data](docs/recipes/erase-personal-data.md) (D-22).
 - Return nothing from a command handler (D-29).
@@ -384,12 +396,12 @@ The rules of the project (D-137, D-138):
 - Name an aggregate class with a noun and `AggregateRoot`, for example `UserAggregateRoot` (D-50).
 - Make the class extend `AggregateRoot` (D-125).
 - Make the class the default export of its file in `src/aggregates/` (D-125).
-- Make each aggregate method return nothing. The command handler calls `save()` in a separate statement (D-22, D-52).
+- Make each aggregate method return the aggregate. Give the method the JSDoc `@returns {this}`. The command handler calls the method and `save()` in one chain (D-22, D-142).
 - In an aggregate method, first make sure that the rules of the domain permit the change (D-52).
 - If a method needs a stored aggregate and `version` is 0, throw an Error with the code `NOT_FOUND` (D-41, D-52). The getter `version` of `AggregateRoot` is 0 if the event store has no events for the ULID.
 - If a state of the aggregate forbids the method, throw an Error with the code `DOMAIN_RULE` (D-41, D-52).
-- If the method makes no change, return at once with `return;`. Record nothing (D-52).
-- Then call `recordThat()` (D-52).
+- If the method makes no change, return at once with `return this;`. Record nothing (D-52, D-142).
+- Then return `this.recordThat(...)`. `recordThat()` returns the aggregate (D-52, D-142).
 - Change the state only in `applyEvents()`. Keep `applyEvents()` synchronous (D-125).
 - Keep each method of an aggregate synchronous. Do not use `async`, `await`, a promise, `fetch()`, or a timer in an aggregate (D-134).
 - Import only events and `AggregateRoot` in an aggregate (D-129, D-134).
@@ -450,7 +462,8 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - Return only plain JSON values from each RPC method (D-65).
 - Give each RPC method a JSDoc `@param` and a JSDoc `@returns`. If the method returns nothing, write `@returns {void}` (D-66).
 - Give the rows of `sql.exec()` a type with a JSDoc `@type` cast (D-66).
-- Get a new stub for each call, for example `env.USERS_READ_MODEL.getByName('global')` (D-62).
+- Get a new stub for each call with `readModel()` of `src/lib/durableObjects.js`, for example `readModel(env.USERS_READ_MODEL)`. In `src/`, do not call `getByName()` in another file. ESLint refuses such a call. The row `stub helpers` of `LAYERS` permits it only in `src/lib/durableObjects.js` (D-62, D-129, D-143).
+- Give `readModel()` a name only for a read model with one instance for each key, for example `readModel(env.USERS_READ_MODEL, userUlid)`. Each event of its projection and each query message must contain the key. Ask the person before you make this change. A person must run `replay()` to fill the new instances (D-91, D-143).
 - Write the migrations as one object literal in the call of `runMigrations()`, in the constructor (D-64). Do not make a migrations file.
 - Give each migration a descriptive snake_case name, for example `create_users` (D-64).
 - In the read-model test, keep the constant `migrationNames` with the name of each migration, in order. When you add a migration, add its name at the end (D-86).
@@ -474,12 +487,13 @@ The durable-events README puts numbers in the file names of the consumers. The k
 #### Tests
 
 - Put the tests in `test/`, with the same folders as `src/` (D-85).
+- Do not put a test in `test/lint-fixtures/`. This folder contains only the self-test files of ESLint. Vitest does not run them, and `jsconfig.json` excludes them from `tsc` (D-85, D-129).
 - Give a test file the name of its source file and the extension `.test.js` (D-88). The exception is `test/consumers/reactors.test.js`. It has no source file. Keep it (D-59, D-88).
 - Write the tests of each part as this table shows (D-86):
 
   | Part | File | Method |
   | --- | --- | --- |
-  | Aggregate | `test/aggregates/<Aggregate>.test.js` | `fromHistory()`, then a method, then `unsavedEvents` or the code of the error |
+  | Aggregate | `test/aggregates/<Aggregate>.test.js` | `fromHistory()`, then a method, then its return value, `unsavedEvents`, or the code of the error (D-142) |
   | Consumer | `test/consumers/projections/<Name>.test.js` or `test/consumers/reactors/<Name>.test.js` | `testEvent()`, then `handle()` |
   | Read-model class | `test/read-models/<Class>.test.js` | A new instance for each test. The names in `_migrations` agree with the constant `migrationNames` of the test file. Each RPC method has a test. |
   | Store | `test/stores/<Class>.test.js` | The same method as for a read-model class (D-137). |
@@ -488,6 +502,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
   | Error page | `test/http/router.test.js` | `toErrorPage()` with a fake error, then the status, the content type, the two headers of `htmlPage()`, and the text of the page. For a `ConsumerError`: the page with status 202. |
   | Authentication guard | `test/http/guards/authentication.test.js` | `exports.default.fetch()` from `'cloudflare:workers'`: a public route, a request without authentication, and an authenticated request. The kit has no authentication guard (D-135). The project has this test (D-137). |
   | Cron | `test/index.test.js` | `exports.default.scheduled()` from `'cloudflare:workers'` |
+  | Layout | `test/views/layouts/<name>.test.js` | The layout with data, then the text of the result. The route tests examine the pages and the partials. The kit has no views (D-144). |
 
 - If the project has no cron trigger, remove the cron test (D-79).
 - In a route test, get an authenticated user with `newSession()` of `#test/session.js`. It returns the session cookie and the header `Authorization` (D-141).
@@ -499,6 +514,7 @@ The durable-events README puts numbers in the file names of the consumers. The k
 - In a test of an HTML page, do not compare markup across two lines (D-128).
 - For a new aggregate, start the aggregate test with `fromHistory()` and no events, not with `start()` (D-86).
 - In an aggregate test, compare the code of an error: `toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))` (D-86).
+- In an aggregate test, make sure that each method returns the aggregate, for example `expect(user.register(email)).toBe(user)` (D-142).
 - In a read-model test, get a new instance for each test with `getByName(ulid())` (D-86).
 - In a read-model test, compare the names in `_migrations` with the constant `migrationNames` (D-86).
 - If a test writes to the instance `'global'`, use keys that only this test uses, for example new ULIDs. All tests of one file share the storage (D-89).
@@ -628,9 +644,9 @@ Never do these actions:
 - Never call `command()` or `query()` in a handler or in a Durable Object class (D-25).
 - Never change the code of the layer rules in `eslint.config.js` without the approval of the person. This code is `LAYERS`, each constant that a row uses, and each function and each block that makes the layer rules. A new error code in `BASE_SYNTAX` is the exception (D-41, D-129).
 - Never put an inline configuration comment in `src/`, for example `/* eslint-disable */` (D-129).
-- Never delete a disable comment in `lint-fixtures/` to make ESLint pass. The exception is a line that an approved change of the code of the layer rules permits (D-129).
+- Never delete a disable comment in `test/lint-fixtures/` to make ESLint pass. The exception is a line that an approved change of the code of the layer rules permits (D-129).
 - Never change `linterOptions` in `eslint.config.js`. The self-test files and the rule for the inline configuration comments use these options (D-129).
-- Never add an ignore entry for `lint-fixtures/`, for example in `globalIgnores()` (D-129).
+- Never add an ignore entry for `test/lint-fixtures/`, for example in `globalIgnores()` (D-129).
 - Never dispatch a background command in a consumer (D-59, D-71).
 - Never change, move, or remove a deployed migration (D-64).
 - Never sort the object keys in the object literal of the migrations (D-83).

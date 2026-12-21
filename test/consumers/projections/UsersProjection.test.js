@@ -3,6 +3,7 @@ import { testEvent, ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
 import UsersProjection from '#/consumers/projections/UsersProjection.js';
 import UserRegistered from '#/events/UserRegistered.js';
+import { readModel } from '#/lib/durableObjects.js';
 
 describe('UsersProjection', () => {
   it('writes the user, and the same event again changes nothing', async () => {
@@ -16,7 +17,7 @@ describe('UsersProjection', () => {
     await projection.handle(event);
     await projection.handle(event);
 
-    const user = await env.USERS_READ_MODEL.getByName('global').getUser(aggregateUlid);
+    const user = await readModel(env.USERS_READ_MODEL).getUser(aggregateUlid);
     expect(user).toEqual({ ulid: aggregateUlid, email: 'a@example.com' });
   });
 });

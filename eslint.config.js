@@ -70,8 +70,8 @@ const BASE_SYNTAX = [
 // ---------------------------------------------------------------------------------------------
 
 // The self-test files of the layer rules are in this folder (D-129). Each block of a layer also
-// applies to the same paths in this folder, for example lint-fixtures/src/index.js.
-const FIXTURES = 'lint-fixtures';
+// applies to the same paths in this folder, for example test/lint-fixtures/src/index.js.
+const FIXTURES = 'test/lint-fixtures';
 const withFixtures = (glob) => [glob, `${FIXTURES}/${glob}`];
 
 // Reads a JSONC file: JSON with comments and trailing commas (D-129). The first call of replace()
@@ -160,6 +160,13 @@ const SRC_SYNTAX = {
     message:
       'Do not use env.valueOf(). It returns the object with all bindings. Use env only in the form env.NAME (D-26, D-129).',
   },
+  // Only the helpers of src/lib/durableObjects.js call getByName(). Thus each call gets a new stub
+  // (D-62, D-143).
+  getByName: {
+    selector: "CallExpression[callee.property.name='getByName']",
+    message:
+      'Get a stub with readModel() or store() of src/lib/durableObjects.js. Only these helpers call getByName() (D-62, D-143).',
+  },
 };
 
 // Only Zeg calls a handler. A controller or a reactor dispatches the message of the handler (D-25).
@@ -223,6 +230,17 @@ const WORKER_ENTRY_SYNTAX = [
 // A call of command() or query() (D-135).
 const DISPATCH = 'CallExpression[callee.name=/^(command|query)$/]';
 
+// A controller and the router make no HTML. They give the data of a page to a page view of
+// src/views/pages/. Thus they do not import the tag html or raw() of src/lib/html.js (D-144).
+const NO_HTML_SYNTAX = [
+  {
+    selector:
+      "ImportDeclaration[source.value='#/lib/html.js'] > :matches(ImportSpecifier[imported.name=/^(?:html|raw)$/], ImportNamespaceSpecifier)",
+    message:
+      'A controller and the router make no HTML. Give the data of the page to a page view of src/views/pages/ (D-144).',
+  },
+];
+
 // A controller dispatches one kind of message: command() for a write, or query() for a read. It
 // calls no second controller. It dispatches only in a controller function with export in its
 // declaration. The name of a controller ends in Controller (D-47). A controller gets only the
@@ -264,6 +282,7 @@ const CONTROLLER_SYNTAX = [
     ].join(', '),
     message: 'A controller has one parameter: the request (D-26, D-135).',
   },
+  ...NO_HTML_SYNTAX,
 ];
 
 // A command handler loads or starts one aggregate (D-22). A reactor dispatches a second command
@@ -353,7 +372,10 @@ const READ_MODEL_SYNTAX = [
 // LAYERS, each constant that a row uses, and each function and each block that makes the layer
 // rules. A new error code in BASE_SYNTAX is the exception (D-41). The project added the rows of the
 // authentication guard and of the store, and the imports of src/lib/ for the command handlers
-// (D-135, D-137). The kit has no row for the admin controllers. README.md gives this row (D-135).
+// (D-135, D-137). It also added the row of the views, the imports of the page views for the router
+// and the controllers, and the import of src/lib/durableObjects.js for the query handlers and the
+// projections. It added the row of the stub helpers, the selector getByName, and NO_HTML_SYNTAX
+// (D-143, D-144). The kit has no row for the admin controllers. README.md gives this row (D-135).
 const LAYERS = [
   {
     name: 'Worker entry',
@@ -366,15 +388,18 @@ const LAYERS = [
     allow: ['glob'],
     syntax: WORKER_ENTRY_SYNTAX,
   },
+  // The router returns the error pages. The view of the error page is in src/views/pages/. The
+  // router makes no HTML (D-144).
   {
     name: 'router',
     files: ['src/http/router.js'],
-    imports: ['#/http/guards/*.js', '#/http/routes/*.js', '#/lib/*.js'],
+    imports: ['#/http/guards/*.js', '#/http/routes/*.js', '#/lib/*.js', '#/views/pages/*.js'],
     packages: {
       'durable-events': ['ConcurrencyError', 'ConsumerError'],
       'itty-router': ['Router'],
       zod: ['ZodError'],
     },
+    syntax: NO_HTML_SYNTAX,
   },
   {
     name: 'API routes',
@@ -386,10 +411,12 @@ const LAYERS = [
     files: ['src/http/routes/web.js'],
     imports: ['#/http/controllers/web/*.js'],
   },
+  // A web controller gives the data of a page to a page view of src/views/pages/. It imports no
+  // layout, no partial, and no tag html (D-144).
   {
     name: 'controller',
     files: ['src/http/controllers/api/*.js', 'src/http/controllers/web/*.js'],
-    imports: ['#/commands/*.js', '#/queries/*.js', '#/lib/*.js'],
+    imports: ['#/commands/*.js', '#/queries/*.js', '#/lib/*.js', '#/views/pages/*.js'],
     packages: {
       '@otar/zeg': ['command', 'query'],
       'durable-events': ['isUlid', 'ulid'],
@@ -412,9 +439,12 @@ const LAYERS = [
     packages: { 'cloudflare:workers': ['env'], 'durable-events': ['ConcurrencyError'] },
     syntax: COMMAND_HANDLER_SYNTAX,
   },
+  // A query handler gets the stub of a read model with readModel() of src/lib/durableObjects.js
+  // (D-62, D-143).
   {
     name: 'query handler',
     files: ['src/queries/*Handler.js'],
+    imports: ['#/lib/durableObjects.js'],
     packages: { 'cloudflare:workers': ['env'] },
     allow: ['readModelBinding'],
   },
@@ -427,10 +457,12 @@ const LAYERS = [
     globals: IO_GLOBALS,
   },
   { name: 'event', files: ['src/events/*.js'] },
+  // A projection gets the stub of its read model with readModel() of src/lib/durableObjects.js
+  // (D-62, D-143).
   {
     name: 'projection',
     files: ['src/consumers/projections/*.js'],
-    imports: ['#/events/*.js'],
+    imports: ['#/events/*.js', '#/lib/durableObjects.js'],
     packages: { 'cloudflare:workers': ['env'], 'durable-events': ['EventConsumer'] },
     allow: ['readModelBinding'],
   },
@@ -472,7 +504,18 @@ const LAYERS = [
     files: ['src/middleware/*.js'],
     packages: { 'cloudflare:workers': ['tracing', 'waitUntil'] },
   },
-  { name: 'helper', files: ['src/lib/*.js'] },
+  { name: 'helper', files: ['src/lib/*.js'], ignores: ['src/lib/durableObjects.js'] },
+  // Only the helpers readModel() and store() call getByName(). Thus each call gets a new stub
+  // (D-62, D-143).
+  { name: 'stub helpers', files: ['src/lib/durableObjects.js'], allow: ['getByName'] },
+  // A view makes the HTML of a layout, a page, or a partial (D-144). It gets all data in its
+  // arguments. Thus it imports only the tag html`...` and other views. It does not dispatch, and it
+  // uses no binding.
+  {
+    name: 'view',
+    files: ['src/views/*/*.js'],
+    imports: ['#/lib/html.js', '#/views/*/*.js'],
+  },
 ];
 
 // Changes an import path of LAYERS into a regular expression (D-129). "*" is one part of a name.

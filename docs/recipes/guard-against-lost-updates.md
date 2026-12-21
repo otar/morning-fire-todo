@@ -165,14 +165,14 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-8. In the command handler, compare the version of the aggregate with the version of the message. Call the method of the aggregate. Then call `save()` in a separate statement (D-22, D-52). If `save()` throws a `ConcurrencyError`, throw an Error with the code `PRECONDITION_FAILED`. Then the response also gets status 412 (durable-events README, section "Lost updates"). Write the full `throw` statement in each of the two places. Do not add a function for it.
+8. In the command handler, compare the version of the aggregate with the version of the message. Call the method of the aggregate and `save()` in one chain (D-22, D-142). If `save()` throws a `ConcurrencyError`, throw an Error with the code `PRECONDITION_FAILED`. Then the response also gets status 412 (durable-events README, section "Lost updates"). Write the full `throw` statement in each of the two places. Do not add a function for it.
 
    `src/commands/ChangeUserEmailHandler.js`:
 
    ```js
-   // Loads a user, calls changeEmail(), and calls save(). The user records UserEmailChanged (D-22). If
-   // another request changed the user after the end user read it, the handler throws an Error with
-   // the code PRECONDITION_FAILED (D-73).
+   // Loads a user. Then it calls changeEmail() and save() in one chain. The user records
+   // UserEmailChanged (D-22, D-142). If another request changed the user after the end user read
+   // it, the handler throws an Error with the code PRECONDITION_FAILED (D-73).
    import { ConcurrencyError } from 'durable-events';
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
@@ -186,9 +186,8 @@ This recipe needs the result of all recipes before it in the order list. If the 
            code: 'PRECONDITION_FAILED',
          });
        }
-       user.changeEmail(email);
        try {
-         await user.save();
+         await user.changeEmail(email).save();
        } catch (error) {
          // Another request changed the user between load() and save() (D-73).
          if (error instanceof ConcurrencyError) {

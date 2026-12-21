@@ -14,6 +14,7 @@
 // puts the ULID of the user into the message (D-114).
 import { env } from 'cloudflare:workers';
 import { hashToken, sessionTokenFrom } from '#/lib/auth.js';
+import { store } from '#/lib/durableObjects.js';
 
 const PUBLIC_ROUTES = new Set(['GET /signup', 'POST /signup', 'GET /login', 'POST /login']);
 
@@ -25,10 +26,7 @@ export async function authenticationGuard(request) {
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
     const token = /^Bearer +(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
     const tokenHash = token === undefined ? null : await hashToken(token);
-    const user =
-      tokenHash === null
-        ? null
-        : await env.AUTH_STORE.getByName('global').getApiTokenUser(tokenHash);
+    const user = tokenHash === null ? null : await store(env.AUTH_STORE).getApiTokenUser(tokenHash);
     if (user === null) {
       throw Object.assign(new Error('The request has no valid API token.'), {
         code: 'UNAUTHENTICATED',
@@ -49,8 +47,7 @@ export async function authenticationGuard(request) {
   // A public route also reads the session. Then the layout of its page shows the correct links.
   const token = sessionTokenFrom(request.headers.get('cookie'));
   const tokenHash = token === null ? null : await hashToken(token);
-  const user =
-    tokenHash === null ? null : await env.AUTH_STORE.getByName('global').getSessionUser(tokenHash);
+  const user = tokenHash === null ? null : await store(env.AUTH_STORE).getSessionUser(tokenHash);
   if (user === null) {
     if (PUBLIC_ROUTES.has(`${request.method} ${url.pathname}`)) {
       return;

@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { readModel } from '#/lib/durableObjects.js';
 import { newSession } from '#test/session.js';
 
 // Sends a request to the Worker. The test reads each redirect, and does not follow it.
@@ -88,7 +89,7 @@ describe('the authentication guard', () => {
     expect(other.headers.get('location')).toBe('/login');
     expect(same.status).toBe(303);
     expect(same.headers.get('location')).toBe('/todos');
-    const { todos } = await env.TODOS_READ_MODEL.getByName('global').listTodos({
+    const { todos } = await readModel(env.TODOS_READ_MODEL).listTodos({
       ownerUlid: session.userUlid,
       limit: 20,
     });

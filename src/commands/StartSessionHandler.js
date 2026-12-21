@@ -4,18 +4,19 @@
 // has the email address.
 import { env } from 'cloudflare:workers';
 import { SESSION_MAX_AGE, verifyPassword } from '#/lib/auth.js';
+import { store } from '#/lib/durableObjects.js';
 
 export default class StartSessionHandler {
   /** @param {import('./StartSession.js').default} message */
   async handle({ email, password, tokenHash }) {
-    const account = await env.AUTH_STORE.getByName('global').getAccount(email);
+    const account = await store(env.AUTH_STORE).getAccount(email);
     const valid = await verifyPassword(password, account?.passwordHash ?? null);
     if (account === null || !valid) {
       throw Object.assign(new Error('The email address or the password is not correct.'), {
         code: 'INVALID_CREDENTIALS',
       });
     }
-    await env.AUTH_STORE.getByName('global').addSession({
+    await store(env.AUTH_STORE).addSession({
       tokenHash,
       userUlid: account.userUlid,
       expiresAt: Date.now() + SESSION_MAX_AGE * 1000,

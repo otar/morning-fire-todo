@@ -20,36 +20,35 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate. Call one method of the aggregate. Then call `save()` in a separate statement (D-22, D-52).
+4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate in a separate statement. Then call one method of the aggregate and `save()` in one chain (D-22, D-142).
 
    `src/commands/ChangeUserNameHandler.js`:
 
    ```js
-   // Loads a user, calls changeName(), and calls save(). The user records UserNameChanged (D-22). The
-   // handler returns nothing (D-29).
+   // Loads a user. Then it calls changeName() and save() in one chain. The user records
+   // UserNameChanged (D-22, D-142). The handler returns nothing (D-29).
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class ChangeUserNameHandler {
      /** @param {import('./ChangeUserName.js').default} message */
      async handle({ userUlid, name }) {
        const user = await UserAggregateRoot.load(userUlid);
-       user.changeName(name);
-       await user.save();
+       await user.changeName(name).save();
      }
    }
    ```
 
-5. Add the method of the command to the aggregate class. The method returns nothing (D-52). In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
+5. Add the method of the command to the aggregate class. The method returns the aggregate. Give it the JSDoc `@returns {this}` (D-142). In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
    - If the method needs a stored aggregate and `version` is 0, throw an Error with the code `NOT_FOUND` (D-52).
    - If a state of the aggregate forbids the method, throw an Error with the code `DOMAIN_RULE` (D-41, D-52).
-   - If the method makes no change, return at once and record nothing (D-52).
-   - Then call `recordThat()`. Return nothing (D-52).
+   - If the method makes no change, return `this` at once, and record nothing (D-52, D-142).
+   - Then return `this.recordThat(...)`. `recordThat()` returns the aggregate (D-52, D-142).
 
    `src/aggregates/UserAggregateRoot.js`, with the parts of [Add an event](add-an-event.md) and the new method `changeName()`:
 
    ```js
-   // The example aggregate: one user. Each method returns nothing. The command handler calls save()
-   // after the method (D-52).
+   // The example aggregate: one user. Each method returns the aggregate. Thus the command handler
+   // calls the method and save() in one chain (D-52, D-142).
    import { AggregateRoot } from 'durable-events';
    import UserEmailChanged from '#/events/UserEmailChanged.js';
    import UserNameChanged from '#/events/UserNameChanged.js';
@@ -59,38 +58,42 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
      email = null;
      name = null;
 
+     /** @returns {this} */
      register(email) {
        // The create flow uses start(). Thus the create flow does not get this error. A call of
        // register() on a registered user gets this error (D-52).
        if (this.email !== null) {
          throw Object.assign(new Error('The user exists already.'), { code: 'DOMAIN_RULE' });
        }
-       this.recordThat(new UserRegistered({ email }));
+       return this.recordThat(new UserRegistered({ email }));
      }
 
+     /** @returns {this} */
      changeEmail(email) {
        // The getter `version` of AggregateRoot is 0 if the event store has no events for this ULID.
        if (this.version === 0) {
          throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });
        }
-       // The same email address: the method records nothing. Then save() stores no event, and the
-       // consumers do not run (D-52).
+       // The same email address: the method records nothing, and it returns the aggregate. Then
+       // save() stores no event, and the consumers do not run (D-52, D-142).
        if (email === this.email) {
-         return;
+         return this;
        }
-       this.recordThat(new UserEmailChanged({ email }));
+       return this.recordThat(new UserEmailChanged({ email }));
      }
 
+     /** @returns {this} */
      changeName(name) {
        // The getter `version` of AggregateRoot is 0 if the event store has no events for this ULID.
        if (this.version === 0) {
          throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });
        }
-       // The same name: the method records nothing. Then save() stores no event (D-52).
+       // The same name: the method records nothing, and it returns the aggregate. Then save() stores
+       // no event (D-52, D-142).
        if (name === this.name) {
-         return;
+         return this;
        }
-       this.recordThat(new UserNameChanged({ name }));
+       return this.recordThat(new UserNameChanged({ name }));
      }
 
      // This method is the only place that changes the state. It runs when the aggregate records an
@@ -111,7 +114,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-6. In the aggregate test, add one test for each result of the method (D-86). Start each test with `fromHistory()`.
+6. In the aggregate test, add one test for each result of the method (D-86). Start each test with `fromHistory()`. Make sure that the method returns the aggregate (D-142).
 
    `test/aggregates/UserAggregateRoot.test.js`, at the end of `describe()`:
 
@@ -121,7 +124,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
        new UserRegistered({ email: 'a@example.com' }),
      ]);
 
-     user.changeName('Ada');
+     expect(user.changeName('Ada')).toBe(user);
 
      expect(user.unsavedEvents).toHaveLength(1);
      expect(user.unsavedEvents[0]).toBeInstanceOf(UserNameChanged);
@@ -134,7 +137,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
        new UserNameChanged({ name: 'Ada' }),
      ]);
 
-     user.changeName('Ada');
+     expect(user.changeName('Ada')).toBe(user);
 
      expect(user.unsavedEvents).toEqual([]);
    });
@@ -171,21 +174,20 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    }
    ```
 
-2. Make the handler class. Call `start()`. Then call the method of the aggregate. Then call `save()` in a separate statement (D-22, D-52).
+2. Make the handler class. Call `start()`, the method of the aggregate, and `save()` in one chain (D-22, D-142).
 
    `src/commands/RegisterUserHandler.js`:
 
    ```js
-   // Starts a user, calls register(), and calls save(). The user records UserRegistered (D-22). The
-   // controller makes a new ULID for each request (D-34, D-36). The handler returns nothing (D-29).
+   // Starts a user. Then it calls register() and save() in one chain. The user records
+   // UserRegistered (D-22, D-142). The controller makes a new ULID for each request (D-34, D-36). The
+   // handler returns nothing (D-29).
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class RegisterUserHandler {
      /** @param {import('./RegisterUser.js').default} message */
      async handle({ userUlid, email }) {
-       const user = UserAggregateRoot.start(userUlid);
-       user.register(email);
-       await user.save();
+       await UserAggregateRoot.start(userUlid).register(email).save();
      }
    }
    ```
@@ -201,7 +203,7 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    it('records UserRegistered for a new user', () => {
      const user = UserAggregateRoot.fromHistory(ulid(), []);
 
-     user.register('a@example.com');
+     expect(user.register('a@example.com')).toBe(user);
 
      expect(user.unsavedEvents).toHaveLength(1);
      expect(user.unsavedEvents[0]).toBeInstanceOf(UserRegistered);

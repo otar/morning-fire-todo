@@ -96,7 +96,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    ```
 
 5. Run `npm run fix`. It runs `wrangler types`. Then `env.WORKSPACES_READ_MODEL` has the type of the class (D-81).
-6. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](add-a-consumer.md) (D-79).
+6. Make the projection `src/consumers/projections/<Name>.js` (D-50, D-124). In the projection, write each row with a version guard (D-56). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-143). If `src/index.js` has no `scheduled()`, also do step 10 of [Add a consumer](add-a-consumer.md) (D-79).
 
    `src/consumers/projections/WorkspacesProjection.js`:
 
@@ -105,13 +105,14 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
    import { env } from 'cloudflare:workers';
    import { EventConsumer } from 'durable-events';
    import WorkspaceOpened from '#/events/WorkspaceOpened.js';
+   import { readModel } from '#/lib/durableObjects.js';
 
    export default class WorkspacesProjection extends EventConsumer {
      /** @param {import('durable-events').Recorded} event */
      async handle(event) {
        switch (true) {
          case event instanceof WorkspaceOpened:
-           await env.WORKSPACES_READ_MODEL.getByName('global').putWorkspace({
+           await readModel(env.WORKSPACES_READ_MODEL).putWorkspace({
              ulid: event.meta.aggregateUlid,
              ownerUlid: event.ownerUlid,
              version: event.meta.version,
@@ -188,6 +189,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
     import { describe, expect, it } from 'vitest';
     import WorkspacesProjection from '#/consumers/projections/WorkspacesProjection.js';
     import WorkspaceOpened from '#/events/WorkspaceOpened.js';
+    import { readModel } from '#/lib/durableObjects.js';
 
     describe('WorkspacesProjection', () => {
       // All tests of this file use the instance 'global'. Thus the test uses new ULIDs as keys (D-89).
@@ -200,8 +202,7 @@ A read-model class is a SQLite Durable Object class that keeps one read model (D
         await projection.handle(event);
         await projection.handle(event);
 
-        const workspace =
-          await env.WORKSPACES_READ_MODEL.getByName('global').getWorkspaceOfOwner(ownerUlid);
+        const workspace = await readModel(env.WORKSPACES_READ_MODEL).getWorkspaceOfOwner(ownerUlid);
         expect(workspace).toEqual({ ulid: aggregateUlid, ownerUlid });
       });
     });

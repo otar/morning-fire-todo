@@ -1,6 +1,7 @@
-// The page with the todos of the user: GET /todos (D-46, D-140, D-144). The page has the form to
+// The page with the todos of the user: GET /todos (D-46, T-05, D-140). The page has the form to
 // add a todo, the list of the todos, and the links to the other pages of the list.
 import { html } from '#/lib/html.js';
+import { route } from '#/lib/routes.js';
 import { appLayout } from '#/views/layouts/app.js';
 import { pagination } from '#/views/partials/pagination.js';
 import { todoItem } from '#/views/partials/todoItem.js';
@@ -18,7 +19,7 @@ export function todosPage({ user, todos, limit, after, next }) {
   return appLayout(
     { title: 'Todos', user },
     html`<h1>Todos</h1>
-      <form class="inline" method="post" action="/todos">
+      <form class="inline" method="post" action="${route('todos.store')}">
         <input
           name="title"
           aria-label="Title of the new todo"
@@ -35,6 +36,6 @@ export function todosPage({ user, todos, limit, after, next }) {
               ${todos.map(todoItem)}
             </ul>`
       }
-      ${pagination({ path: '/todos', limit, after, next })}`,
+      ${pagination({ name: 'todos.index', limit, after, next })}`,
   );
 }

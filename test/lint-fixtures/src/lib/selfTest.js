@@ -15,12 +15,12 @@ export function readModel() {
   return env.SELF_TEST_READ_MODEL;
 }
 
-export function stubOf(namespace) {
-  // eslint-disable-next-line no-restricted-syntax -- only the helpers of src/lib/durableObjects.js call getByName() (D-62, D-143)
-  return namespace.getByName('global');
-}
-
 export function allBindings() {
   // eslint-disable-next-line no-restricted-syntax -- env only in the form env.NAME (D-26, D-129)
   return env;
+}
+
+export function stubOf(namespace) {
+  // eslint-disable-next-line no-restricted-syntax -- only the helpers of src/lib/durableObjects.js call getByName() (D-62, D-139)
+  return namespace.getByName('global');
 }

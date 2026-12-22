@@ -1,4 +1,4 @@
-// Deletes a session from AuthStore (D-137). This handler uses no aggregate (D-22, D-58).
+// Deletes a session from AuthStore (T-02). This handler uses no aggregate (D-22, D-58).
 import { env } from 'cloudflare:workers';
 import { store } from '#/lib/durableObjects.js';
 

@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 import { apiRoutes } from '#/http/routes/api.js';
 import { htmlPage } from '#/lib/html.js';
 import { errorPage } from '#/views/pages/error.js';
-// eslint-disable-next-line no-restricted-syntax -- the router makes no HTML. It uses the page view of the error page (D-144)
+// eslint-disable-next-line no-restricted-syntax -- the router makes no HTML. It uses the page view of the error page (D-140)
 import { html } from '#/lib/html.js';
 // eslint-disable-next-line no-restricted-imports -- only Router comes from itty-router (D-40)
 import { AutoRouter } from 'itty-router';
@@ -23,7 +23,7 @@ import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 import { UsersReadModel } from '#/read-models/UsersReadModel.js';
 // eslint-disable-next-line no-restricted-imports -- the router has no bindings (D-26)
 import { env } from 'cloudflare:workers';
-// eslint-disable-next-line no-restricted-imports -- the router imports only the page views (D-129, D-144)
+// eslint-disable-next-line no-restricted-imports -- the router imports only the page views (D-129, D-140)
 import { appLayout } from '#/views/layouts/app.js';
 
 export const router = Router();

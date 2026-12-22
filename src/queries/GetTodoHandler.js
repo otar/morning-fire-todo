@@ -1,5 +1,5 @@
 // Reads one todo of a user from the read model (D-23). A todo of another user does not exist for
-// this user (D-140).
+// this user (T-05).
 import { env } from 'cloudflare:workers';
 import { readModel } from '#/lib/durableObjects.js';
 

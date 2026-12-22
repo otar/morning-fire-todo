@@ -20,13 +20,13 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate in a separate statement. Then call one method of the aggregate and `save()` in one chain (D-22, D-142).
+4. Make the handler class `src/commands/<Name>Handler.js` in the same folder (D-121). In the handler, load one aggregate in a separate statement. Then call one method of the aggregate and `save()` in one chain (D-22, D-138).
 
    `src/commands/ChangeUserNameHandler.js`:
 
    ```js
    // Loads a user. Then it calls changeName() and save() in one chain. The user records
-   // UserNameChanged (D-22, D-142). The handler returns nothing (D-29).
+   // UserNameChanged (D-22, D-138). The handler returns nothing (D-29).
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
    export default class ChangeUserNameHandler {
@@ -38,17 +38,17 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-5. Add the method of the command to the aggregate class. The method returns the aggregate. Give it the JSDoc `@returns {this}` (D-142). In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
+5. Add the method of the command to the aggregate class. The method returns the aggregate. Give it the JSDoc `@returns {this}` (D-138). In the method, first make sure that the rules of the domain permit the change (D-52). Obey these rules in this order:
    - If the method needs a stored aggregate and `version` is 0, throw an Error with the code `NOT_FOUND` (D-52).
    - If a state of the aggregate forbids the method, throw an Error with the code `DOMAIN_RULE` (D-41, D-52).
-   - If the method makes no change, return `this` at once, and record nothing (D-52, D-142).
-   - Then return `this.recordThat(...)`. `recordThat()` returns the aggregate (D-52, D-142).
+   - If the method makes no change, return `this` at once, and record nothing (D-52, D-138).
+   - Then return `this.recordThat(...)`. `recordThat()` returns the aggregate (D-52, D-138).
 
    `src/aggregates/UserAggregateRoot.js`, with the parts of [Add an event](add-an-event.md) and the new method `changeName()`:
 
    ```js
-   // The example aggregate: one user. Each method returns the aggregate. Thus the command handler
-   // calls the method and save() in one chain (D-52, D-142).
+   // The example aggregate: one user. Each method that a command handler calls returns the aggregate.
+   // Thus the handler calls the method and save() in one chain (D-52, D-138).
    import { AggregateRoot } from 'durable-events';
    import UserEmailChanged from '#/events/UserEmailChanged.js';
    import UserNameChanged from '#/events/UserNameChanged.js';
@@ -75,7 +75,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
          throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });
        }
        // The same email address: the method records nothing, and it returns the aggregate. Then
-       // save() stores no event, and the consumers do not run (D-52, D-142).
+       // save() stores no event, and the consumers do not run (D-52, D-138).
        if (email === this.email) {
          return this;
        }
@@ -89,7 +89,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
          throw Object.assign(new Error('The user does not exist.'), { code: 'NOT_FOUND' });
        }
        // The same name: the method records nothing, and it returns the aggregate. Then save() stores
-       // no event (D-52, D-142).
+       // no event (D-52, D-138).
        if (name === this.name) {
          return this;
        }
@@ -114,7 +114,7 @@ A command changes one aggregate (D-22). The example adds the command `ChangeUser
    }
    ```
 
-6. In the aggregate test, add one test for each result of the method (D-86). Start each test with `fromHistory()`. Make sure that the method returns the aggregate (D-142).
+6. In the aggregate test, add one test for each result of the method (D-86). Start each test with `fromHistory()`. Make sure that the method returns the aggregate (D-138).
 
    `test/aggregates/UserAggregateRoot.test.js`, at the end of `describe()`:
 
@@ -174,13 +174,13 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
    }
    ```
 
-2. Make the handler class. Call `start()`, the method of the aggregate, and `save()` in one chain (D-22, D-142).
+2. Make the handler class. Call `start()`, the method of the aggregate, and `save()` in one chain (D-22, D-138).
 
    `src/commands/RegisterUserHandler.js`:
 
    ```js
    // Starts a user. Then it calls register() and save() in one chain. The user records
-   // UserRegistered (D-22, D-142). The controller makes a new ULID for each request (D-34, D-36). The
+   // UserRegistered (D-22, D-138). The controller makes a new ULID for each request (D-34, D-36). The
    // handler returns nothing (D-29).
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
@@ -224,4 +224,4 @@ The handler of a command that makes a new aggregate calls `start()`, not `load()
 7. To add the create route, do the part [Create an aggregate with a route](add-a-route.md#create-an-aggregate-with-a-route). Its controller makes the ULID of the new aggregate (D-34). Its route tests send the create request through the Worker (D-86).
 
 [de-create]: ../../node_modules/durable-events/README.md#a-create-request-that-comes-again
-[de-create-gh]: https://github.com/otar/durable-events/blob/62cafa893557997d0c26458bb09c5047ac109536/README.md#a-create-request-that-comes-again
+[de-create-gh]: https://github.com/otar/durable-events/blob/f894881c2b5385a63cd171fca4cbe9d57f0a82a0/README.md#a-create-request-that-comes-again

@@ -45,7 +45,7 @@ describe('TodoAggregateRoot', () => {
     const same = storedTodo();
 
     // Each method returns the aggregate, also if it records nothing. The handler chains save()
-    // after the method (D-142).
+    // after the method (D-138).
     expect(renamed.rename(owner, 'Buy bread')).toBe(renamed);
     expect(same.rename(owner, 'Buy milk')).toBe(same);
 

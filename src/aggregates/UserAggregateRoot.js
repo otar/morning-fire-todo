@@ -1,6 +1,6 @@
 // The aggregate of an account: one user. Each method returns the aggregate. Thus the command
-// handler calls the method and save() in one chain (D-52, D-142). The password hash is not in an
-// event. AuthStore keeps it (D-137).
+// handler calls the method and save() in one chain (D-52, D-138). The password hash is not in an
+// event. AuthStore keeps it (T-02).
 import { AggregateRoot } from 'durable-events';
 import UserRegistered from '#/events/UserRegistered.js';
 

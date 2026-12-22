@@ -123,7 +123,7 @@ describe('the user web routes', () => {
     expect(await page.text()).toContain(`<a href="/account">${email}</a>`);
   });
 
-  // The page does not show if the email address or the password is wrong (D-138).
+  // The page does not show if the email address or the password is wrong (T-03).
   it('returns a 401 error page for a wrong password and for an unknown email address', async () => {
     const { email } = await signUp();
 

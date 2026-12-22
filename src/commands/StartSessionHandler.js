@@ -1,4 +1,4 @@
-// Verifies the password of an account and adds a session to AuthStore (D-137). This handler uses no
+// Verifies the password of an account and adds a session to AuthStore (T-02). This handler uses no
 // aggregate, because a session is not in the event store (D-22, D-58). The same error comes for an
 // unknown email address and for a wrong password. Thus the response does not show if an account
 // has the email address.

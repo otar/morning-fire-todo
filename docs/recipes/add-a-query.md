@@ -20,7 +20,7 @@ A query reads one read model and returns plain JSON values (D-23). The example a
    }
    ```
 
-5. Make the handler class `src/queries/<Name>Handler.js` (D-121). Get a new stub for the call with `readModel()` of `src/lib/durableObjects.js` (D-62, D-143). If the query for one row finds no row, throw an Error with the code `NOT_FOUND` (D-41).
+5. Make the handler class `src/queries/<Name>Handler.js` (D-121). Get a new stub for the call with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). If the query for one row finds no row, throw an Error with the code `NOT_FOUND` (D-41).
 
    `src/queries/GetWorkspaceHandler.js`:
 

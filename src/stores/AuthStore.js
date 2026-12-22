@@ -1,4 +1,4 @@
-// The store of the authentication (D-137). It keeps the data that must not be in an event: the
+// The store of the authentication (T-02). It keeps the data that must not be in an event: the
 // password hashes, the sessions, and the API tokens (durable-events README, section "Secrets and
 // personal data"). The table accounts makes each email address unique. One named instance,
 // 'global', keeps all data (D-62). Only the command handlers write this store. The command handlers
@@ -44,7 +44,7 @@ export class AuthStore extends DurableObject {
   }
 
   // Adds an account for RegisterUserHandler. Returns false if an account has the email address
-  // already. Then the store changes nothing (D-137).
+  // already. Then the store changes nothing (T-02).
   /**
    * @param {{ userUlid: string, email: string, passwordHash: string }} account
    * @returns {boolean}
@@ -123,7 +123,7 @@ export class AuthStore extends DurableObject {
   }
 
   // Sets the API token of a user for CreateApiTokenHandler. A user has one API token. Thus the new
-  // token replaces the old token (D-137).
+  // token replaces the old token (T-02).
   /**
    * @param {{ userUlid: string, tokenHash: string }} apiToken
    * @returns {void}

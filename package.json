@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "@otar/zeg": "github:otar/zeg#f9a61454e9d61e33f7edf32a3961ef0e92c178af",
-    "durable-events": "github:otar/durable-events#62cafa893557997d0c26458bb09c5047ac109536",
+    "durable-events": "github:otar/durable-events#f894881c2b5385a63cd171fca4cbe9d57f0a82a0",
     "durable-migrations": "github:otar/durable-migrations#46b6820d127bb3f5f4c358eb9e130e0861d29b81",
     "itty-router": "5.0.24",
     "zod": "4.6.7"

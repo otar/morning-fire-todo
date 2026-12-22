@@ -1,6 +1,5 @@
-// The HTML helpers of the views, of the web controllers, and of the error pages (D-121, D-128). The
-// views in src/views/ make the HTML of the pages. The layout is in src/views/layouts/ (D-139,
-// D-144).
+// The HTML helpers of the views, of the web controllers, and of the router (D-121, D-128). The
+// views in src/views/ make the HTML of the pages (D-140).
 
 const ENTITIES = {
   '&': '&amp;',
@@ -74,7 +73,7 @@ const HEADERS = {
 };
 
 // Returns an HTML response with the page, the status, and the headers of each HTML page (D-128).
-// Make `page` with a page view of src/views/pages/ (D-144). If `page` is a string, this function
+// Make `page` with a page view of src/views/pages/ (D-140). If `page` is a string, this function
 // escapes it. Thus a string cannot add HTML to the response.
 /**
  * @param {unknown} page
@@ -83,15 +82,4 @@ const HEADERS = {
  */
 export function htmlPage(page, status = 200) {
   return new Response(String(html`${page}`), { status, headers: HEADERS });
-}
-
-// Returns a response with status 303 See Other. The browser then gets the page at `location` with
-// the method GET (D-136). `headers` contains more headers, for example Set-Cookie.
-/**
- * @param {string} location
- * @param {Record<string, string>} [headers]
- * @returns {Response}
- */
-export function redirect(location, headers = {}) {
-  return new Response(null, { status: 303, headers: { location, ...headers } });
 }

@@ -1,9 +1,9 @@
 // Adds the account to AuthStore. Then it starts a user, and calls register() and save() in one
-// chain. The user records UserRegistered (D-22, D-142). The controller makes a new ULID for each
+// chain. The user records UserRegistered (D-22, D-138). The controller makes a new ULID for each
 // request (D-34, D-36). The handler returns nothing (D-29).
 //
 // The account comes first, because the table accounts makes each email address unique. This is the
-// reservation step for the email address (D-53, D-137). If save() fails after this step, the account
+// reservation step for the email address (D-53, T-02). If save() fails after this step, the account
 // stays, and the user can log in.
 import { env } from 'cloudflare:workers';
 import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';

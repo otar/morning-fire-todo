@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { html, htmlPage, raw, redirect } from '#/lib/html.js';
+import { html, htmlPage, raw } from '#/lib/html.js';
 
 describe('the HTML helpers', () => {
   it('escapes each value of html`...`, in text and in an attribute', () => {
@@ -48,19 +48,11 @@ describe('the HTML helpers', () => {
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
-  // A controller that gives a string, not a page view, cannot add HTML to the page (D-144).
+  // A controller that gives a string, not a page view, cannot add HTML to the page (D-140).
   it('escapes a page that is a string', async () => {
     const page = await htmlPage('<script>alert(1)</script>').text();
 
     expect(page).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(page).not.toContain('<script>');
-  });
-
-  it('returns a redirect with status 303 and more headers', () => {
-    const response = redirect('/todos', { 'set-cookie': 'session=x' });
-
-    expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('/todos');
-    expect(response.headers.get('set-cookie')).toBe('session=x');
   });
 });

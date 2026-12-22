@@ -1,4 +1,4 @@
-// The error page: a small page with the status, in the layout (D-42, D-139, D-144). `title` is the
+// The error page: a small page with the status, in the layout (D-42, T-04, D-140). `title` is the
 // status and its text, for example "404 Not Found". For status 400, `errors` gives the fields that
 // are not valid.
 import { html } from '#/lib/html.js';
@@ -18,6 +18,6 @@ export function errorPage({ user, title, detail, errors = [] }) {
     { title, user },
     html`<h1>${title}</h1>
       <p>${detail}</p>
-      ${fieldErrors(errors)}`,
+      ${fieldErrors({ errors })}`,
   );
 }

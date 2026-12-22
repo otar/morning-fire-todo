@@ -1,5 +1,5 @@
 // The command to set a new API token for a user. The controller made the token, and the message
-// has only the hash of the token (D-137).
+// has only the hash of the token (T-02).
 export default class CreateApiToken {
   /** @param {{ userUlid: string, tokenHash: string }} fields */
   constructor({ userUlid, tokenHash }) {

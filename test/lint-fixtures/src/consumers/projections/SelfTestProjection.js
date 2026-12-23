@@ -3,8 +3,8 @@ import { env } from 'cloudflare:workers';
 import { EventConsumer } from 'durable-events';
 import UserRegistered from '#/events/UserRegistered.js';
 import { readModel } from '#/lib/durableObjects.js';
-// eslint-disable-next-line no-restricted-imports -- from src/lib/, a projection imports only the helper of the read models (D-129, D-143)
-import { hashToken } from '#/lib/auth.js';
+// eslint-disable-next-line no-restricted-imports -- from src/lib/, a projection imports only the stub helpers (D-129, D-139)
+import { html } from '#/lib/html.js';
 // eslint-disable-next-line no-restricted-imports -- a projection dispatches no command (D-124, D-129)
 import { command } from '@otar/zeg';
 // eslint-disable-next-line no-restricted-imports -- a projection dispatches no query (D-124, D-129)
@@ -30,11 +30,6 @@ export default class SelfTestProjection extends EventConsumer {
     }
   }
 
-  stub() {
-    // eslint-disable-next-line no-restricted-syntax -- a projection gets the stub with readModel() (D-62, D-143)
-    return env.SELF_TEST_READ_MODEL.getByName('global');
-  }
-
   eventStore() {
     // eslint-disable-next-line no-restricted-syntax -- only durable-events uses the binding of the event store (D-54)
     return env.SELF_TEST_EVENT_STORE;
@@ -43,5 +38,10 @@ export default class SelfTestProjection extends EventConsumer {
   byName(name) {
     // eslint-disable-next-line no-restricted-syntax -- env only in the form env.NAME (D-26, D-129)
     return env[name];
+  }
+
+  stub() {
+    // eslint-disable-next-line no-restricted-syntax -- a projection gets the stub with readModel() (D-62, D-139)
+    return env.SELF_TEST_READ_MODEL.getByName('global');
   }
 }

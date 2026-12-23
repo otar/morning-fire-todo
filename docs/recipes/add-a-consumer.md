@@ -29,8 +29,9 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    `src/aggregates/WorkspaceAggregateRoot.js`:
 
    ```js
-   // A workspace. WorkspaceReactor opens one workspace for each new user (D-59). Each method returns
-   // the aggregate. Thus the command handler calls the method and save() in one chain (D-52, D-142).
+   // A workspace. WorkspaceReactor opens one workspace for each new user (D-59). Each method that a
+   // command handler calls returns the aggregate. Thus the handler calls the method and save() in one
+   // chain (D-52, D-138).
    import { AggregateRoot } from 'durable-events';
    import WorkspaceOpened from '#/events/WorkspaceOpened.js';
 
@@ -59,7 +60,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    ```
 
 4. Add the pair of the follow-up command. In the handler, use the ULID of the event as the ULID of the new aggregate (D-59).
-5. If `save()` in this handler throws a `ConcurrencyError` or an error with the code `AGGREGATE_FORGOTTEN`, return without an error. Then a second delivery of the event changes nothing (D-59).
+5. If `save()` in this handler throws a `ConcurrencyError`, return without an error. Then a second delivery of the event changes nothing (D-59).
 
    `src/commands/OpenWorkspace.js`:
 
@@ -78,7 +79,7 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    `src/commands/OpenWorkspaceHandler.js`:
 
    ```js
-   // Starts a workspace. Then it calls open() and save() in one chain (D-22, D-142). The ULID of the
+   // Starts a workspace. Then it calls open() and save() in one chain (D-22, D-138). The ULID of the
    // workspace is the ULID of the event of the reactor. Thus a second delivery of the event opens no
    // second workspace (D-59).
    import { ConcurrencyError } from 'durable-events';
@@ -90,9 +91,8 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
        try {
          await WorkspaceAggregateRoot.start(workspaceUlid).open(ownerUlid).save();
        } catch (error) {
-         // An earlier delivery opened the workspace already, or forget() erased it after that
-         // delivery (D-59).
-         if (error instanceof ConcurrencyError || error.code === 'AGGREGATE_FORGOTTEN') {
+         // An earlier delivery opened the workspace already (D-59).
+         if (error instanceof ConcurrencyError) {
            return;
          }
          throw error;
@@ -244,114 +244,113 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
    });
    ```
 
-9. If the consumer keeps data of an aggregate type that the project erases with `forget()`, add the method `forget()`. See [Erase personal data](erase-personal-data.md) (D-73).
-10. If `src/index.js` has `scheduled()`, do not do this step. Else add the cron trigger and `scheduled()` again (D-79). Also add the text about the cron trigger in `README.md` again (D-110). The code of `wrangler.jsonc`, `src/index.js`, and `README.md` in this step is a copy of the kit code (D-79). Then add a cron test (D-86). This test is not the cron test of the kit. It only calls `scheduled()` and expects no stopped deliveries (D-79).
+9. If `src/index.js` has `scheduled()`, do not do this step. Else add the cron trigger and `scheduled()` again (D-79). Also add the text about the cron trigger in `README.md` again (D-110). The code of `wrangler.jsonc`, `src/index.js`, and `README.md` in this step is a copy of the kit code (D-79). Then add a cron test (D-86). This test is not the cron test of the kit. It only calls `scheduled()` and expects no stopped deliveries (D-79).
 
-    `wrangler.jsonc`, before the block `durable_objects`:
+   `wrangler.jsonc`, before the block `durable_objects`:
 
-    ```jsonc
-    // The cron trigger delivers the stopped deliveries again (D-79).
-    "triggers": {
-      "crons": ["*/5 * * * *"],
-    },
-    ```
+   ```jsonc
+   // The cron trigger delivers the stopped deliveries again (D-79).
+   "triggers": {
+     "crons": ["*/5 * * * *"],
+   },
+   ```
 
-    `src/index.js`, the first comment:
+   `src/index.js`, the first comment:
 
-    ```js
-    // The Worker entry (D-120). It calls Zeg() and setupDurableEvents(), exports the Durable Object
-    // classes, and handles the requests and the cron trigger.
-    ```
+   ```js
+   // The Worker entry (D-120). It calls Zeg() and setupDurableEvents(), exports the Durable Object
+   // classes, and handles the requests and the cron trigger.
+   ```
 
-    The import from `'durable-events'`:
+   The import from `'durable-events'`:
 
-    ```js
-    import { ConsumerError, redeliver, setupDurableEvents, stats } from 'durable-events';
-    ```
+   ```js
+   import { ConsumerError, redeliver, setupDurableEvents, stats } from 'durable-events';
+   ```
 
-    In the default export, after the method `fetch()`:
+   In the default export, after the method `fetch()`:
 
-    ```js
-    // The cron trigger calls this function. It delivers the stopped deliveries again (D-79). If the
-    // project has no consumers, remove this function and the cron trigger. Without consumers,
-    // redeliver() throws a USAGE error.
-    async scheduled() {
-      const { errors } = await redeliver({ limit: 50 });
-      for (const { aggregateUlid, error } of errors) {
-        console.error({
-          message: 'redelivery failed',
-          aggregateUlid,
-          // JSON.stringify() of an Error gives "{}". With the list of the fields, the log line
-          // contains these fields of the error and of each cause (D-72).
-          error:
-            error instanceof ConsumerError
-              ? error.toJSON()
-              : JSON.parse(
-                  JSON.stringify(error ?? null, ['name', 'message', 'code', 'stack', 'cause']),
-                ),
-        });
-      }
-      const { stoppedDeliveries } = await stats();
-      if (stoppedDeliveries > 0) {
-        console.warn({ message: 'stopped deliveries', stoppedDeliveries });
-      }
-    },
-    ```
+   ```js
+   // The cron trigger calls this function. It delivers the stopped deliveries again (D-79). If the
+   // project has no consumers, remove this function and the cron trigger. Without consumers,
+   // redeliver() throws a USAGE error.
+   async scheduled() {
+     const { errors } = await redeliver({ limit: 50 });
+     for (const { aggregateUlid, error } of errors) {
+       console.error({
+         message: 'redelivery failed',
+         aggregateUlid,
+         // JSON.stringify() of an Error gives "{}". With the list of the fields, the log line
+         // contains these fields of the error and of each cause (D-72).
+         error:
+           error instanceof ConsumerError
+             ? error.toJSON()
+             : JSON.parse(
+                 JSON.stringify(error ?? null, ['name', 'message', 'code', 'stack', 'cause']),
+               ),
+       });
+     }
+     const { stoppedDeliveries } = await stats();
+     if (stoppedDeliveries > 0) {
+       console.warn({ message: 'stopped deliveries', stoppedDeliveries });
+     }
+   },
+   ```
 
-    `test/index.test.js`. This test does not make a stopped delivery. It makes sure that `scheduled()` runs without an error (D-79):
+   `test/index.test.js`. This test does not make a stopped delivery. It makes sure that `scheduled()` runs without an error (D-79):
 
-    ```js
-    import { exports } from 'cloudflare:workers';
-    import { stats } from 'durable-events';
-    import { describe, expect, it } from 'vitest';
+   ```js
+   import { exports } from 'cloudflare:workers';
+   import { stats } from 'durable-events';
+   import { describe, expect, it } from 'vitest';
 
-    // The type of exports.default has no method scheduled(). The JSDoc cast adds this method. Then the
-    // type check passes (D-86). The test does not import src/index.js.
-    const worker = /** @type {{ scheduled(): Promise<unknown> }} */ (
-      /** @type {unknown} */ (exports.default)
-    );
+   // The type of exports.default has no method scheduled(). The JSDoc cast adds this method. Then the
+   // type check passes (D-86). The test does not import src/index.js.
+   const worker = /** @type {{ scheduled(): Promise<unknown> }} */ (
+     /** @type {unknown} */ (exports.default)
+   );
 
-    describe('the Worker entry', () => {
-      // Without consumers, redeliver() throws a USAGE error, and this test fails (D-79).
-      it('runs the cron trigger', async () => {
-        await worker.scheduled();
+   describe('the Worker entry', () => {
+     // Without consumers, redeliver() throws a USAGE error, and this test fails (D-79).
+     it('runs the cron trigger', async () => {
+       await worker.scheduled();
 
-        expect((await stats()).stoppedDeliveries).toBe(0);
-      });
-    });
-    ```
+       expect((await stats()).stoppedDeliveries).toBe(0);
+     });
+   });
+   ```
 
-    `README.md`, section Architecture, after the list of Durable Object classes:
+   `README.md`, section Architecture, after the list of Durable Object classes:
 
-    ```md
-    A cron trigger calls `scheduled()` every 5 minutes. `scheduled()` calls `redeliver()` for the stopped deliveries. If `stats()` shows stopped deliveries, `scheduled()` writes a warning (D-79).
-    ```
+   ```md
+   A cron trigger calls `scheduled()` every 5 minutes. `scheduled()` calls `redeliver()` for the stopped deliveries. If `stats()` shows stopped deliveries, `scheduled()` writes a warning (D-79).
+   ```
 
-    In the section Architecture, in the paragraph about the consumers, the sentence:
+   In the section Architecture, in the paragraph about the consumers, the sentence:
 
-    ```md
-    Then the next `save()` of the aggregate or the cron trigger delivers the events again.
-    ```
+   ```md
+   Then the next `save()` of the aggregate or the cron trigger delivers the events again.
+   ```
 
-    In the section Folder layout, the line of `index.js`:
+   In the section Folder layout, the line of `index.js`:
 
-    ```text
-      index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
-    ```
+   ```text
+     index.js            the Worker entry: Zeg(), setupDurableEvents(), exports, fetch(), scheduled()
+   ```
 
-    In the section Admin calls, at the end of the first list:
+   In the section Admin calls, at the end of the first list:
 
-    ```md
-    - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
-    ```
+   ```md
+   - `scheduled()` in `src/index.js` already calls `redeliver()` and `stats()` (D-79).
+   ```
 
-    In the section Staging environment, the end of the last sentence of step 1:
+   In the section Staging environment, the end of the last sentence of step 1:
 
-    ```md
-    for example `exports`, `triggers`, and `observability`.
-    ```
+   ```md
+   for example `exports`, `triggers`, and `observability`.
+   ```
 
-11. If the section Architecture of `README.md` shows the event of the consumer, add the consumer to the flow (D-110). Do not change the flow in [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. It shows the example as a pattern (D-116).
+10. If the section Architecture of `README.md` shows the event of the consumer, add the consumer to the flow (D-110). Do not change the flow in [Jobs of the libraries](../../AGENTS.md#jobs-of-the-libraries) of `AGENTS.md`. It shows the example as a pattern (D-116).
 
     `README.md`, section Architecture, in the flow `POST /api/users`, after the last line of a consumer:
 
@@ -359,5 +358,5 @@ The follow-up command saves a new aggregate. Thus the reactor and the handler ob
                 reactors/WorkspaceReactor     -> command(new OpenWorkspace({ ... }))
     ```
 
-12. Run `npm run fix` (D-82).
-13. Run `npm run check`.
+11. Run `npm run fix` (D-82).
+12. Run `npm run check`.

@@ -5,10 +5,11 @@ import { z } from 'zod';
 import RegisterUser from '#/commands/RegisterUser.js';
 import { readModel } from '#/lib/durableObjects.js';
 import { htmlPage } from '#/lib/html.js';
+import { redirect } from '#/lib/routes.js';
 import GetUser from '#/queries/GetUser.js';
 import ListUsers from '#/queries/ListUsers.js';
-import { accountPage } from '#/views/pages/account.js';
-// eslint-disable-next-line no-restricted-syntax -- a controller makes no HTML. It uses a page view (D-144)
+import { userPage } from '#/views/pages/user.js';
+// eslint-disable-next-line no-restricted-syntax -- a controller makes no HTML. It uses a page view (D-140)
 import { html } from '#/lib/html.js';
 // eslint-disable-next-line no-restricted-imports -- a controller loads no aggregate (D-21)
 import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
@@ -61,9 +62,15 @@ export async function listController(request) {
 
 // A web controller with an arrow function (D-47, D-135). This form is correct.
 export const pageController = async (request) => {
-  const account = await query(new GetUser({ userUlid: request.params.ulid }));
-  return htmlPage(accountPage({ user: request.user, account }));
+  const user = await query(new GetUser({ userUlid: request.params.ulid }));
+  return htmlPage(userPage({ email: user.email }));
 };
+
+// A web controller for a change returns a redirect to a route (D-136, D-141). This form is correct.
+export async function redirectController(request) {
+  await command(new RegisterUser({ userUlid: request.params.ulid, email: 'a@example.com' }));
+  return redirect('users.show', { ulid: request.params.ulid });
+}
 
 // A pre-check in a controller: query() before command() (D-135).
 export async function preCheckController(request) {

@@ -1,4 +1,4 @@
-// Writes each todo event to TodosReadModel. Each write has a version guard (D-56, D-140).
+// Writes each todo event to TodosReadModel. Each write has a version guard (D-56, T-05).
 import { env } from 'cloudflare:workers';
 import { EventConsumer } from 'durable-events';
 import TodoAdded from '#/events/TodoAdded.js';

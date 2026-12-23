@@ -1,9 +1,11 @@
-// The layout of each page and of each error page (D-139, D-144). It makes the full HTML document:
+// The layout of each page and of each error page (D-140, T-04). It makes the full HTML document:
 // the style sheet and the icon of public/, a header with the name of the app and the links, and the
 // content in the element main. `user` is the user that the authentication guard put on the
-// request, or null (D-137). A user gets the links of the app and a form to log out. Without a user,
-// the header has the links to log in and to sign up. The form needs no script (D-136).
+// request, or null (T-02). A user gets the links of the app and a form to log out. Without a user,
+// the header has the links to log in and to sign up. The form needs no script (D-136). route()
+// makes the URL of each route (D-141).
 import { html } from '#/lib/html.js';
+import { route } from '#/lib/routes.js';
 
 /** @typedef {{ email: string } | null | undefined} LayoutUser */
 
@@ -13,12 +15,13 @@ import { html } from '#/lib/html.js';
  */
 export function appLayout({ title, user }, content) {
   const links = user
-    ? html`<a href="/todos">Todos</a>
-        <a href="/account">${user.email}</a>
-        <form method="post" action="/logout">
+    ? html`<a href="${route('todos.index')}">Todos</a>
+        <a href="${route('account.show')}">${user.email}</a>
+        <form method="post" action="${route('logout.store')}">
           <button type="submit" class="link">Log out</button>
         </form>`
-    : html`<a href="/login">Log in</a> <a href="/signup">Sign up</a>`;
+    : html`<a href="${route('login.show')}">Log in</a>
+        <a href="${route('signup.show')}">Sign up</a>`;
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -30,7 +33,7 @@ export function appLayout({ title, user }, content) {
       </head>
       <body>
         <header class="site-header">
-          <a class="brand" href="/todos">Todos</a>
+          <a class="brand" href="${route('todos.index')}">Todos</a>
           <nav>${links}</nav>
         </header>
         <main>${content}</main>

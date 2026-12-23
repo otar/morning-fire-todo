@@ -1,5 +1,5 @@
 // Loads a todo. Then it calls rename() and save() in one chain. The todo records
-// TodoRenamed (D-22, D-142).
+// TodoRenamed (D-22, D-138).
 import TodoAggregateRoot from '#/aggregates/TodoAggregateRoot.js';
 
 export default class RenameTodoHandler {

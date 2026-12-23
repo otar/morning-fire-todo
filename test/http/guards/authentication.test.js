@@ -26,13 +26,13 @@ describe('the authentication guard', () => {
     expect(await response.text()).toContain(`<a href="/account">${session.email}</a>`);
   });
 
-  // A web request without a valid session goes to the page to log in (D-138).
+  // A web request without a valid session goes to the page to log in (T-03).
   it('sends a web request without a valid session to the page to log in', async () => {
     const session = await newSession();
     for (const headers of [
       {},
       { cookie: 'session=unknown' },
-      // The web routes do not read the header Authorization (D-137).
+      // The web routes do not read the header Authorization (T-02).
       { authorization: session.authorization },
     ]) {
       const response = await send('/todos', { headers });
@@ -42,14 +42,14 @@ describe('the authentication guard', () => {
   });
 
   // An API request without a valid API token gets status 401 and the header WWW-Authenticate
-  // (D-138).
+  // (T-03).
   it('refuses an API request without a valid API token', async () => {
     const session = await newSession();
     for (const headers of [
       {},
       { authorization: 'Bearer unknown' },
       { authorization: 'Basic abc' },
-      // The API does not read the session cookie (D-137).
+      // The API does not read the session cookie (T-02).
       { cookie: session.cookie },
     ]) {
       const response = await send('/api/todos', { headers });
@@ -72,7 +72,7 @@ describe('the authentication guard', () => {
     expect(await api.json()).toEqual({ todos: [], next: null });
   });
 
-  // The guard refuses a web request that can change data if it comes from another origin (D-137).
+  // The guard refuses a request that can change data if it comes from another origin (D-136).
   it('refuses a POST request from another origin, and accepts one from the same origin', async () => {
     const session = await newSession();
     const post = (origin) =>
@@ -94,5 +94,47 @@ describe('the authentication guard', () => {
       limit: 20,
     });
     expect(todos.map((todo) => todo.title)).toEqual(['https://example.com']);
+  });
+
+  // The rule also applies to the public routes, for example the form to log in (D-136). Without the
+  // rule, this body gets status 400.
+  it('refuses a POST request from another origin to a public route', async () => {
+    const response = await send('/login', {
+      method: 'POST',
+      headers: { origin: 'https://other.example' },
+      body: new URLSearchParams({}),
+    });
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/login');
+  });
+
+  // The rule also applies to the API. A request without the header Origin passes, for example from
+  // curl. A request with the method GET also passes (D-136).
+  it('refuses an API request from another origin that can change data', async () => {
+    const { authorization } = await newSession();
+    const post = (headers) =>
+      send('/api/todos', {
+        method: 'POST',
+        headers: { authorization, ...headers },
+        body: JSON.stringify({ title: 'Buy milk' }),
+      });
+
+    const other = await post({ origin: 'https://other.example' });
+    const same = await post({ origin: 'https://example.com' });
+    const without = await post({});
+    const read = await send('/api/todos', {
+      headers: { authorization, origin: 'https://other.example' },
+    });
+
+    expect(other.status).toBe(401);
+    expect(await other.json()).toMatchObject({
+      code: 'UNAUTHENTICATED',
+      detail: 'The request comes from another origin.',
+    });
+    expect(same.status).toBe(201);
+    expect(without.status).toBe(201);
+    expect(read.status).toBe(200);
+    expect((await read.json()).todos).toHaveLength(2);
   });
 });

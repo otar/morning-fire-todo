@@ -1,4 +1,4 @@
-// The read-model class of the todos (D-60, D-140). One named instance, 'global', keeps all todos
+// The read-model class of the todos (D-60, T-05). One named instance, 'global', keeps all todos
 // (D-62). A deleted todo keeps its row with deleted = 1. Thus the version guard also refuses an
 // older event after the delete (D-56).
 import { DurableObject } from 'cloudflare:workers';

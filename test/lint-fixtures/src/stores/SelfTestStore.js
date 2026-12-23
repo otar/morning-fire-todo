@@ -6,7 +6,7 @@ import { command } from '@otar/zeg';
 // eslint-disable-next-line no-restricted-imports -- a store does not import env (D-129, D-137)
 import { env } from 'cloudflare:workers';
 // eslint-disable-next-line no-restricted-imports -- a store imports no helper (D-129, D-137)
-import { hashToken } from '#/lib/auth.js';
+import { readModel } from '#/lib/durableObjects.js';
 // eslint-disable-next-line no-restricted-imports -- a store imports no event (D-129, D-137)
 import UserRegistered from '#/events/UserRegistered.js';
 
@@ -27,6 +27,11 @@ export class SelfTestStore extends DurableObject {
   loopback() {
     // eslint-disable-next-line no-restricted-syntax -- a store does not use ctx.exports (D-25, D-129)
     return this.ctx.exports.default;
+  }
+
+  stub(namespace) {
+    // eslint-disable-next-line no-restricted-syntax -- only the helpers of src/lib/durableObjects.js call getByName() (D-62, D-139)
+    return namespace.getByName('global');
   }
 }
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { html } from '#/lib/html.js';
 import { appLayout } from '#/views/layouts/app.js';
 
-// The layout of each page and of each error page (D-139, D-144). The route tests examine the pages
-// and the partials.
+// The layout of each page and of each error page (D-140, T-04). The route tests and the tests of
+// toErrorPage() examine the pages and the partials.
 describe('the layout of the app', () => {
   it('makes the full document with the escaped title, the style sheet, and the content', () => {
     const page = String(appLayout({ title: 'A <title>', user: null }, html`<p>Content</p>`));
@@ -14,7 +14,7 @@ describe('the layout of the app', () => {
     expect(page).toContain('<main><p>Content</p></main>');
   });
 
-  // The layout of a user has the links of the app and the form to log out (D-139).
+  // The layout of a user has the links of the app and the form to log out (T-04).
   it('gives the links of the app, the escaped email address, and the form to log out', () => {
     const user = { email: '<a>@example.com' };
     const page = String(appLayout({ title: 'Todos', user }, html`<p>Content</p>`));

@@ -1,11 +1,11 @@
-// The helpers of the authentication (D-137): the password hashes, the random tokens, and the
+// The helpers of the authentication (T-02): the password hashes, the random tokens, and the
 // session cookie. A controller makes a token. A command handler hashes and verifies a password. The
 // authentication guard hashes a token and reads the session cookie. The store keeps only hashes.
 
 // The number of PBKDF2 iterations. workerd refuses a number that is more than 100000.
 const PASSWORD_ITERATIONS = 100000;
 
-// The name of the session cookie, and its time in seconds: 30 days (D-137).
+// The name of the session cookie, and its time in seconds: 30 days (T-02).
 const SESSION_COOKIE = 'session';
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
 
@@ -78,7 +78,7 @@ export function newToken() {
     .replaceAll('=', '');
 }
 
-// Returns the SHA-256 hash of a token, in hexadecimal. The store keeps only this hash (D-137).
+// Returns the SHA-256 hash of a token, in hexadecimal. The store keeps only this hash (T-02).
 /**
  * @param {string} token
  * @returns {Promise<string>}
@@ -88,7 +88,7 @@ export async function hashToken(token) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// Returns the value of the header Set-Cookie for a new session (D-137). The browser does not give
+// Returns the value of the header Set-Cookie for a new session (T-02). The browser does not give
 // the cookie to a script (HttpOnly), sends it only over HTTPS (Secure), and does not send it with a
 // POST request from another site (SameSite=Lax).
 /**

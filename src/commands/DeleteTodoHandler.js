@@ -1,5 +1,5 @@
 // Loads a todo. Then it calls delete() and save() in one chain. The todo records
-// TodoDeleted (D-22, D-142).
+// TodoDeleted (D-22, D-138).
 import TodoAggregateRoot from '#/aggregates/TodoAggregateRoot.js';
 
 export default class DeleteTodoHandler {

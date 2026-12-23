@@ -1,4 +1,4 @@
-// Deletes the API token of a user from AuthStore (D-137). This handler uses no aggregate (D-22,
+// Deletes the API token of a user from AuthStore (T-02). This handler uses no aggregate (D-22,
 // D-58).
 import { env } from 'cloudflare:workers';
 import { store } from '#/lib/durableObjects.js';

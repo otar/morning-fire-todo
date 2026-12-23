@@ -1,6 +1,7 @@
-// The account page: GET /account (D-137, D-144). It has the forms for the API token. `account` is
+// The account page: GET /account (T-02, D-140). It has the forms for the API token. `account` is
 // the result of the query GetUser.
 import { html } from '#/lib/html.js';
+import { route } from '#/lib/routes.js';
 import { appLayout } from '#/views/layouts/app.js';
 
 /**
@@ -21,10 +22,10 @@ export function accountPage({ user, account }) {
         token replaces the old API token.
       </p>
       <div class="inline">
-        <form method="post" action="/account/api-token">
+        <form method="post" action="${route('api-token.store')}">
           <button type="submit" class="primary">Create API token</button>
         </form>
-        <form method="post" action="/account/api-token/revoke">
+        <form method="post" action="${route('api-token.revoke')}">
           <button type="submit" class="danger">Revoke API token</button>
         </form>
       </div>`,

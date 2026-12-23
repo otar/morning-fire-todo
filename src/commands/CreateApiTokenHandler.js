@@ -1,4 +1,4 @@
-// Sets the API token of a user in AuthStore. The new token replaces the old token (D-137). This
+// Sets the API token of a user in AuthStore. The new token replaces the old token (T-02). This
 // handler uses no aggregate (D-22, D-58).
 import { env } from 'cloudflare:workers';
 import { store } from '#/lib/durableObjects.js';

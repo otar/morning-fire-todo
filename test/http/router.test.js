@@ -6,6 +6,28 @@ import { ZodError } from 'zod';
 import { toErrorPage, toProblem } from '#/http/router.js';
 import { newSession } from '#test/session.js';
 
+// Makes a ConsumerError with a fake event. The event is a plain object, because testEvent() accepts
+// only a class of src/events/. Thus this test file does not use the example (D-86).
+/** @param {string} aggregateUlid */
+function consumerErrorOf(aggregateUlid) {
+  return new ConsumerError({
+    consumer: 'FakeProjection',
+    event: {
+      meta: {
+        eventUlid: ulid(),
+        type: 'FakeEvent',
+        aggregateType: 'FakeAggregateRoot',
+        aggregateUlid,
+        store: 'global',
+        version: 1,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        custom: {},
+      },
+    },
+    cause: 'x',
+  });
+}
+
 describe('the router', () => {
   // Router has no default 404. The function in the option finally of the API router gives this
   // problem response (D-40).
@@ -57,12 +79,11 @@ describe('toProblem', () => {
   });
 
   // After a ConsumerError, the event store contains the events. Thus the response is not a problem
-  // response (D-44). The log line contains error.toJSON(), which has no payloads (D-72). The fake
-  // error has no event. Thus this test file does not use the example (D-86).
+  // response (D-44). The log line contains error.toJSON(), which has no payloads (D-72).
   it('returns status 202 with the ULID of the aggregate for a ConsumerError', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const aggregateUlid = ulid();
-    const error = new ConsumerError({ consumer: 'FakeProjection', aggregateUlid, cause: 'x' });
+    const error = consumerErrorOf(aggregateUlid);
 
     const response = toProblem(error);
 
@@ -99,7 +120,7 @@ describe('toProblem', () => {
     expect(body.detail).toBe('The user exists already.');
   });
 
-  // RFC 9110 requires the header WWW-Authenticate in a 401 response (D-138).
+  // RFC 9110 requires the header WWW-Authenticate in a 401 response (T-03).
   it.each(['UNAUTHENTICATED', 'INVALID_CREDENTIALS'])(
     'returns status 401 %s with the header WWW-Authenticate',
     async (errorCode) => {
@@ -133,7 +154,6 @@ describe('toProblem', () => {
     /** @type {const} */ ([
       ['INVALID_ULID', 404, 'NOT_FOUND'],
       ['AGGREGATE_TYPE_MISMATCH', 404, 'NOT_FOUND'],
-      ['AGGREGATE_FORGOTTEN', 410, 'GONE'],
       ['PAYLOAD_TOO_LARGE', 413, 'PAYLOAD_TOO_LARGE'],
     ]),
   )('returns the status for the error code %s', async (errorCode, expectedStatus, expectedCode) => {
@@ -198,6 +218,29 @@ describe('toErrorPage', () => {
     expect(page).toContain('The user &lt;b&gt; does not exist.');
   });
 
+  // The error page of status 400 gives each field that is not valid (D-136).
+  it('returns status 400 with the zod issues for a ZodError', async () => {
+    const error = new ZodError([
+      { code: 'custom', path: ['email'], message: 'Not <valid>.', input: '' },
+    ]);
+
+    const response = toErrorPage(error);
+
+    expect(response.status).toBe(400);
+    const page = await response.text();
+    expect(page).toContain('<h1>400 Bad Request</h1>');
+    expect(page).toContain('<li>email: Not &lt;valid&gt;.</li>');
+  });
+
+  // A body that is not a form becomes null. Then the path of the zod issue is empty (D-136).
+  it('gives only the message for a zod issue with an empty path', async () => {
+    const error = new ZodError([{ code: 'custom', path: [], message: 'Not a form.', input: null }]);
+
+    const response = toErrorPage(error);
+
+    expect(await response.text()).toContain('<li>Not a form.</li>');
+  });
+
   it('returns status 409 for an Error with the code DOMAIN_RULE', async () => {
     const response = toErrorPage(
       Object.assign(new Error('The user exists already.'), { code: 'DOMAIN_RULE' }),
@@ -209,7 +252,7 @@ describe('toErrorPage', () => {
     expect(page).toContain('The user exists already.');
   });
 
-  // A web request without a valid session goes to the page to log in (D-138).
+  // A web request without a valid session goes to the page to log in (T-03).
   it('returns a redirect to the page to log in for an Error with the code UNAUTHENTICATED', () => {
     const response = toErrorPage(
       Object.assign(new Error('Log in first.'), { code: 'UNAUTHENTICATED' }),
@@ -232,21 +275,7 @@ describe('toErrorPage', () => {
     expect(page).toContain('The password is not correct.');
   });
 
-  // The error page of status 400 gives the fields that are not valid.
-  it('returns status 400 with the zod issues for a ZodError', async () => {
-    const error = new ZodError([
-      { code: 'custom', path: ['title'], message: 'Too <short>.', input: '' },
-    ]);
-
-    const response = toErrorPage(error);
-
-    expect(response.status).toBe(400);
-    const page = await response.text();
-    expect(page).toContain('<h1>400 Bad Request</h1>');
-    expect(page).toContain('<li>title: Too &lt;short&gt;.</li>');
-  });
-
-  // The error page has the layout of the user of the request (D-139).
+  // The error page has the layout of the user of the request (T-04).
   it('gives the error page the layout of the user of the request', async () => {
     const request = Object.assign(new Request('https://example.com/todos'), {
       user: { ulid: ulid(), email: 'a@example.com' },
@@ -263,11 +292,7 @@ describe('toErrorPage', () => {
   // After a ConsumerError, the web router returns an HTML page with status 202 (D-44).
   it('returns a page with status 202 for a ConsumerError', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const error = new ConsumerError({
-      consumer: 'FakeProjection',
-      aggregateUlid: ulid(),
-      cause: 'x',
-    });
+    const error = consumerErrorOf(ulid());
 
     const response = toErrorPage(error);
 

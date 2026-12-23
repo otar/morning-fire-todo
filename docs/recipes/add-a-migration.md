@@ -192,7 +192,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
    }
    ```
 
-3. In the projection, add a case for the event. The case calls the new RPC method (D-56).
+3. In the projection, add a case for the event. The case calls the new RPC method (D-56). It gets the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
 
    `src/consumers/projections/UsersProjection.js`, after the import of `UserEmailChanged`:
 
@@ -204,7 +204,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
 
    ```js
    case event instanceof UserNameChanged:
-     await env.USERS_READ_MODEL.getByName('global').putUserName({
+     await readModel(env.USERS_READ_MODEL).putUserName({
        ulid: event.meta.aggregateUlid,
        name: event.name,
        version: event.meta.version,
@@ -289,7 +289,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
    });
    ```
 
-7. Add a test of the projection. Give the same event two times, and an older event (D-56, D-86).
+7. Add a test of the projection. Give the same event two times, and an older event (D-56, D-86). Get the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139).
 
    `test/consumers/projections/UsersProjection.test.js`, after the import of `UserEmailChanged`:
 
@@ -314,7 +314,7 @@ After the recipes [Add an event](add-an-event.md) and [Add a command](add-a-comm
        testEvent(new UserNameChanged({ name: 'Ada' }), { aggregateUlid, version: 2 }),
      );
 
-     const user = await env.USERS_READ_MODEL.getByName('global').getUser(aggregateUlid);
+     const user = await readModel(env.USERS_READ_MODEL).getUser(aggregateUlid);
      expect(user).toEqual({ ulid: aggregateUlid, email: 'a@example.com', name: 'Bob' });
    });
    ```

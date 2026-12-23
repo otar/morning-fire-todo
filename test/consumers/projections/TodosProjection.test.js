@@ -7,9 +7,9 @@ import TodoCompleted from '#/events/TodoCompleted.js';
 import TodoDeleted from '#/events/TodoDeleted.js';
 import TodoRenamed from '#/events/TodoRenamed.js';
 import TodoReopened from '#/events/TodoReopened.js';
+import { readModel } from '#/lib/durableObjects.js';
 
 // The tests write to the instance 'global'. Each test uses new ULIDs (D-89).
-const readModel = () => env.TODOS_READ_MODEL.getByName('global');
 
 describe('TodosProjection', () => {
   it('writes each event of a todo, and an older event that comes again changes nothing', async () => {
@@ -28,7 +28,9 @@ describe('TodosProjection', () => {
     await projection.handle(testEvent(new TodoCompleted(), { aggregateUlid, version: 3 }));
     await projection.handle(added);
 
-    expect(await readModel().getTodo({ ulid: aggregateUlid, ownerUlid })).toEqual({
+    expect(
+      await readModel(env.TODOS_READ_MODEL).getTodo({ ulid: aggregateUlid, ownerUlid }),
+    ).toEqual({
       ulid: aggregateUlid,
       title: 'Buy bread',
       done: true,
@@ -36,12 +38,16 @@ describe('TodosProjection', () => {
 
     await projection.handle(testEvent(new TodoReopened(), { aggregateUlid, version: 4 }));
 
-    expect(await readModel().getTodo({ ulid: aggregateUlid, ownerUlid })).toMatchObject({
+    expect(
+      await readModel(env.TODOS_READ_MODEL).getTodo({ ulid: aggregateUlid, ownerUlid }),
+    ).toMatchObject({
       done: false,
     });
 
     await projection.handle(testEvent(new TodoDeleted(), { aggregateUlid, version: 5 }));
 
-    expect(await readModel().getTodo({ ulid: aggregateUlid, ownerUlid })).toBeNull();
+    expect(
+      await readModel(env.TODOS_READ_MODEL).getTodo({ ulid: aggregateUlid, ownerUlid }),
+    ).toBeNull();
   });
 });

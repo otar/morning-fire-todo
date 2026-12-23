@@ -1,6 +1,7 @@
-// The aggregate of one todo (D-140). Each method returns nothing. The command handler calls save()
-// after the method (D-52). Only the owner can change a todo. For each other user, and after the
-// delete, the todo does not exist. Thus a user cannot find the todos of another user.
+// The aggregate of one todo (T-05). Each method returns the aggregate. Thus the command handler
+// calls the method and save() in one chain (D-52, D-138). Only the owner can change a todo. For
+// each other user, and after the delete, the todo does not exist. Thus a user cannot find the todos
+// of another user.
 import { AggregateRoot } from 'durable-events';
 import TodoAdded from '#/events/TodoAdded.js';
 import TodoCompleted from '#/events/TodoCompleted.js';
@@ -22,42 +23,47 @@ export default class TodoAggregateRoot extends AggregateRoot {
   done = false;
   deleted = false;
 
+  /** @returns {this} */
   add(ownerUlid, title) {
     // The create flow uses start(). Thus the create flow does not get this error (D-52).
     if (this.ownerUlid !== null) {
       throw Object.assign(new Error('The todo exists already.'), { code: 'DOMAIN_RULE' });
     }
-    this.recordThat(new TodoAdded({ ownerUlid, title }));
+    return this.recordThat(new TodoAdded({ ownerUlid, title }));
   }
 
+  /** @returns {this} */
   rename(userUlid, title) {
     requireOwner(this, userUlid);
-    // The same title: the method records nothing (D-52).
+    // The same title: the method records nothing, and it returns the aggregate (D-52, D-138).
     if (title === this.title) {
-      return;
+      return this;
     }
-    this.recordThat(new TodoRenamed({ title }));
+    return this.recordThat(new TodoRenamed({ title }));
   }
 
+  /** @returns {this} */
   complete(userUlid) {
     requireOwner(this, userUlid);
     if (this.done) {
-      return;
+      return this;
     }
-    this.recordThat(new TodoCompleted());
+    return this.recordThat(new TodoCompleted());
   }
 
+  /** @returns {this} */
   reopen(userUlid) {
     requireOwner(this, userUlid);
     if (!this.done) {
-      return;
+      return this;
     }
-    this.recordThat(new TodoReopened());
+    return this.recordThat(new TodoReopened());
   }
 
+  /** @returns {this} */
   delete(userUlid) {
     requireOwner(this, userUlid);
-    this.recordThat(new TodoDeleted());
+    return this.recordThat(new TodoDeleted());
   }
 
   // This method is the only place that changes the state (D-125).

@@ -23,7 +23,7 @@ describe('TodoAggregateRoot', () => {
   it('records TodoAdded for a new todo', () => {
     const todo = TodoAggregateRoot.fromHistory(ulid(), []);
 
-    todo.add(owner, 'Buy milk');
+    expect(todo.add(owner, 'Buy milk')).toBe(todo);
 
     expect(todo.unsavedEvents).toHaveLength(1);
     expect(todo.unsavedEvents[0]).toBeInstanceOf(TodoAdded);
@@ -44,8 +44,10 @@ describe('TodoAggregateRoot', () => {
     const renamed = storedTodo();
     const same = storedTodo();
 
-    renamed.rename(owner, 'Buy bread');
-    same.rename(owner, 'Buy milk');
+    // Each method returns the aggregate, also if it records nothing. The handler chains save()
+    // after the method (D-138).
+    expect(renamed.rename(owner, 'Buy bread')).toBe(renamed);
+    expect(same.rename(owner, 'Buy milk')).toBe(same);
 
     expect(renamed.unsavedEvents).toHaveLength(1);
     expect(renamed.unsavedEvents[0]).toBeInstanceOf(TodoRenamed);
@@ -57,8 +59,8 @@ describe('TodoAggregateRoot', () => {
     const open = storedTodo();
     const done = storedTodo(new TodoCompleted());
 
-    open.complete(owner);
-    done.complete(owner);
+    expect(open.complete(owner)).toBe(open);
+    expect(done.complete(owner)).toBe(done);
 
     expect(open.unsavedEvents).toHaveLength(1);
     expect(open.unsavedEvents[0]).toBeInstanceOf(TodoCompleted);
@@ -70,8 +72,8 @@ describe('TodoAggregateRoot', () => {
     const done = storedTodo(new TodoCompleted());
     const open = storedTodo(new TodoCompleted(), new TodoReopened());
 
-    done.reopen(owner);
-    open.reopen(owner);
+    expect(done.reopen(owner)).toBe(done);
+    expect(open.reopen(owner)).toBe(open);
 
     expect(done.unsavedEvents).toHaveLength(1);
     expect(done.unsavedEvents[0]).toBeInstanceOf(TodoReopened);
@@ -82,7 +84,7 @@ describe('TodoAggregateRoot', () => {
   it('records TodoDeleted', () => {
     const todo = storedTodo();
 
-    todo.delete(owner);
+    expect(todo.delete(owner)).toBe(todo);
 
     expect(todo.unsavedEvents).toHaveLength(1);
     expect(todo.unsavedEvents[0]).toBeInstanceOf(TodoDeleted);

@@ -1,4 +1,4 @@
-/* The style sheet of all pages (D-139). The Content-Security-Policy permits only files of the same
+/* The style sheet of all pages (T-04). The Content-Security-Policy permits only files of the same
    origin. Thus the pages have no inline style (D-128). */
 
 :root {
@@ -9,18 +9,7 @@
   --accent: #0969da;
   --danger: #cf222e;
   --radius: 6px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #e6edf3;
-    --muted: #8d96a0;
-    --line: #30363d;
-    --surface: #161b22;
-    --accent: #4493f8;
-    --danger: #f85149;
-  }
+  color-scheme: light;
 }
 
 * {

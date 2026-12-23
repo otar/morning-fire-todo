@@ -1,6 +1,6 @@
 # Change an event
 
-The stored events do not change, except when `forget()` erases a payload. durable-events runs the upcasters of an event class each time it reads a stored event: in `load()`, in a delivery, and in `replay()` (D-73).
+The stored events do not change. durable-events runs the upcasters of an event class each time it reads a stored event: in `load()`, in a delivery, and in `replay()` (D-73).
 
 The current version of an event class is the number of its upcasters plus 1. The event store keeps this version with each event. For a stored event, the library runs only the upcasters after its stored version.
 
@@ -40,7 +40,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
    }
    ```
 
-9. Search `src/`, `test/`, `README.md`, and `docs/decisions.md` for the old class name, for example with `grep -rn UserNameChanged src test README.md docs/decisions.md`. Change each place that you find, also in the comments. In these places, keep the old name only in `static formerNames`. Do not change the recipe files in `docs/recipes/` (D-116).
+9. Search `src/`, `test/`, `README.md`, and `docs/decisions.md` for the old class name, for example with `grep -rn --exclude-dir=lint-fixtures UserNameChanged src test README.md docs/decisions.md`. Change each place that you find, also in the comments. In these places, keep the old name only in `static formerNames`. Do not change the recipe files in `docs/recipes/` (D-116). Do not change the self-test files in `test/lint-fixtures/` (D-129).
 10. If the event gets a new field, give the field in each place that makes the event:
     - the aggregate method
     - each test that calls the constructor.
@@ -52,10 +52,10 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
-    In `changeName()`, the call of `recordThat()`. The method still returns nothing (D-52):
+    In `changeName()`, the call of `recordThat()`. The method still returns the aggregate (D-52, D-138):
 
     ```js
-    this.recordThat(new UserDisplayNameChanged({ displayName: name }));
+    return this.recordThat(new UserDisplayNameChanged({ displayName: name }));
     ```
 
     In `applyEvents()`, the case that replaces the case of `UserNameChanged`:
@@ -69,8 +69,8 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     `src/commands/ChangeUserNameHandler.js`, the comment:
 
     ```js
-    // Loads a user, calls changeName(), and calls save(). The user records UserDisplayNameChanged
-    // (D-22). The handler returns nothing (D-29).
+    // Loads a user. Then it calls changeName() and save() in one chain. The user records
+    // UserDisplayNameChanged (D-22, D-138). The handler returns nothing (D-29).
     ```
 
     `src/consumers/projections/UsersProjection.js`, the import that replaces the import of `UserNameChanged`. Keep the import aliases in alphabetical order (D-127). Thus put this import before the import of `UserEmailChanged`:
@@ -79,11 +79,11 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
     import UserDisplayNameChanged from '#/events/UserDisplayNameChanged.js';
     ```
 
-    In `handle()`, the case that replaces the case of `UserNameChanged`:
+    In `handle()`, the case that replaces the case of `UserNameChanged`. The case gets the stub with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139):
 
     ```js
     case event instanceof UserDisplayNameChanged:
-      await env.USERS_READ_MODEL.getByName('global').putUserName({
+      await readModel(env.USERS_READ_MODEL).putUserName({
         ulid: event.meta.aggregateUlid,
         name: event.displayName,
         version: event.meta.version,
@@ -116,7 +116,7 @@ The example renames the event `UserNameChanged` to `UserDisplayNameChanged`. It 
         new UserRegistered({ email: 'a@example.com' }),
       ]);
 
-      user.changeName('Ada');
+      expect(user.changeName('Ada')).toBe(user);
 
       expect(user.unsavedEvents).toHaveLength(1);
       expect(user.unsavedEvents[0]).toBeInstanceOf(UserDisplayNameChanged);

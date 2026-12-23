@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { ulid } from 'durable-events';
 import { describe, expect, it } from 'vitest';
 import { hashToken, newToken } from '#/lib/auth.js';
+import { readModel, store } from '#/lib/durableObjects.js';
 import { newSession } from '#test/session.js';
 
 // The Content-Security-Policy header of each page and of each error page.
@@ -76,9 +77,9 @@ describe('the user web routes', () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get('location')).toBe('/login?registered=1');
-    const account = await env.AUTH_STORE.getByName('global').getAccount(email);
+    const account = await store(env.AUTH_STORE).getAccount(email);
     expect(account.passwordHash).toMatch(/^pbkdf2-sha256\$/);
-    expect(await env.USERS_READ_MODEL.getByName('global').getUser(account.userUlid)).toEqual({
+    expect(await readModel(env.USERS_READ_MODEL).getUser(account.userUlid)).toEqual({
       ulid: account.userUlid,
       email,
     });
@@ -122,7 +123,7 @@ describe('the user web routes', () => {
     expect(await page.text()).toContain(`<a href="/account">${email}</a>`);
   });
 
-  // The page does not show if the email address or the password is wrong (D-138).
+  // The page does not show if the email address or the password is wrong (T-03).
   it('returns a 401 error page for a wrong password and for an unknown email address', async () => {
     const { email } = await signUp();
 
@@ -172,7 +173,7 @@ describe('the user web routes', () => {
   it('escapes an email address that contains HTML', async () => {
     const { userUlid, cookie } = await newSession();
     const email = `"><img src=x onerror=alert(1)>&'`;
-    await env.USERS_READ_MODEL.getByName('global').addUser({ ulid: userUlid, email, version: 2 });
+    await readModel(env.USERS_READ_MODEL).addUser({ ulid: userUlid, email, version: 2 });
 
     const page = await (await web('/account', { cookie })).text();
 
@@ -184,9 +185,12 @@ describe('the user web routes', () => {
   it('returns a 404 error page for a user that the read model does not have', async () => {
     const userUlid = ulid();
     const token = newToken();
-    const store = env.AUTH_STORE.getByName('global');
-    await store.addAccount({ userUlid, email: `${userUlid}@example.com`, passwordHash: 'none' });
-    await store.addSession({
+    await store(env.AUTH_STORE).addAccount({
+      userUlid,
+      email: `${userUlid}@example.com`,
+      passwordHash: 'none',
+    });
+    await store(env.AUTH_STORE).addSession({
       tokenHash: await hashToken(token),
       userUlid,
       expiresAt: Date.now() + 60000,

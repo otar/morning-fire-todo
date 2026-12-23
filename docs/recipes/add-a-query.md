@@ -20,19 +20,19 @@ A query reads one read model and returns plain JSON values (D-23). The example a
    }
    ```
 
-5. Make the handler class `src/queries/<Name>Handler.js` (D-121). Get a new stub for the call (D-62). If the query for one row finds no row, throw an Error with the code `NOT_FOUND` (D-41).
+5. Make the handler class `src/queries/<Name>Handler.js` (D-121). Get a new stub for the call with `readModel()` of `src/lib/durableObjects.js` (D-62, D-139). If the query for one row finds no row, throw an Error with the code `NOT_FOUND` (D-41).
 
    `src/queries/GetWorkspaceHandler.js`:
 
    ```js
    // Reads the workspace of a user from the read model (D-23).
    import { env } from 'cloudflare:workers';
+   import { readModel } from '#/lib/durableObjects.js';
 
    export default class GetWorkspaceHandler {
      /** @param {import('./GetWorkspace.js').default} message */
      async handle({ ownerUlid }) {
-       const workspace =
-         await env.WORKSPACES_READ_MODEL.getByName('global').getWorkspaceOfOwner(ownerUlid);
+       const workspace = await readModel(env.WORKSPACES_READ_MODEL).getWorkspaceOfOwner(ownerUlid);
        // A query for one row throws an Error with the code NOT_FOUND if it finds no row (D-41).
        if (workspace === null) {
          throw Object.assign(new Error('The workspace does not exist.'), { code: 'NOT_FOUND' });

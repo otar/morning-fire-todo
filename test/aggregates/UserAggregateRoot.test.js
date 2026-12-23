@@ -9,7 +9,8 @@ describe('UserAggregateRoot', () => {
   it('records UserRegistered for a new user', () => {
     const user = UserAggregateRoot.fromHistory(ulid(), []);
 
-    user.register('a@example.com');
+    // The method returns the aggregate. The handler chains save() after the method (D-138).
+    expect(user.register('a@example.com')).toBe(user);
 
     expect(user.unsavedEvents).toHaveLength(1);
     expect(user.unsavedEvents[0]).toBeInstanceOf(UserRegistered);

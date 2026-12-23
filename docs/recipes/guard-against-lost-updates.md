@@ -9,7 +9,6 @@ A controller does not load an aggregate (D-21). Thus the `ETag` comes from the r
 This recipe needs the result of all recipes before it in the order list. If the project did not do some of these recipes, obey these rules:
 
 - If the project did not do [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state), remove `name` from steps 4, 9, 11, 12, and 13. In step 12, do not change the two tests of that part.
-- If the project did not do [Erase personal data](erase-personal-data.md), do not change the tests of that recipe. Steps 11 and 12 name these tests.
 - If the project has no route `PUT /api/users/:ulid/name` of [Add a route](add-a-route.md), do not add the third test of step 11.
 - In step 12, always change the two tests of the kit.
 
@@ -23,7 +22,6 @@ This recipe needs the result of all recipes before it in the order list. If the 
      400: 'Bad Request',
      404: 'Not Found',
      409: 'Conflict',
-     410: 'Gone',
      412: 'Precondition Failed',
      413: 'Content Too Large',
      428: 'Precondition Required',
@@ -54,7 +52,7 @@ This recipe needs the result of all recipes before it in the order list. If the 
 
 2. Add the two error codes to `docs/decisions.md` and to `README.md` (D-41, D-43, D-110):
    - In the first sentence of D-41 of `docs/decisions.md`, change the number of error codes from two to four. Also add the two new error codes to this sentence. Add the two items below after the item of `DOMAIN_RULE`, with the same indentation.
-   - In the table of D-43 of `docs/decisions.md`, add the row of `PRECONDITION_FAILED` after the row of `AGGREGATE_FORGOTTEN`. Add the row of `PRECONDITION_REQUIRED` after the row of `PAYLOAD_TOO_LARGE`. Then the rows stay in the order of the status.
+   - In the table of D-43 of `docs/decisions.md`, add the row of `PRECONDITION_FAILED` after the row of `ConcurrencyError`. Add the row of `PRECONDITION_REQUIRED` after the row of `PAYLOAD_TOO_LARGE`. Then the rows stay in the order of the status.
    - In the table of the section "Status of each error" of `README.md`, add the two rows in the same places.
    - Some other sentences give the number or the names of the error codes of the kit. To find them, search `docs/decisions.md` and `README.md` for `DOMAIN_RULE` and for `two error codes`. These sentences are in the term "Error code", in D-41, and in D-43 of `docs/decisions.md`, and in the list below the table of `README.md`. Change each of these sentences, so that it agrees with the four error codes. One of these sentences, in D-41, also gives the statuses 404 and 409. Add the statuses 412 and 428 to this sentence.
    - Run `npm run fix`. Prettier aligns the columns of the tables.
@@ -165,14 +163,14 @@ This recipe needs the result of all recipes before it in the order list. If the 
    }
    ```
 
-8. In the command handler, compare the version of the aggregate with the version of the message. Call the method of the aggregate. Then call `save()` in a separate statement (D-22, D-52). If `save()` throws a `ConcurrencyError`, throw an Error with the code `PRECONDITION_FAILED`. Then the response also gets status 412 (durable-events README, section "Lost updates"). Write the full `throw` statement in each of the two places. Do not add a function for it.
+8. In the command handler, compare the version of the aggregate with the version of the message. Call the method of the aggregate and `save()` in one chain (D-22, D-138). If `save()` throws a `ConcurrencyError`, throw an Error with the code `PRECONDITION_FAILED`. Then the response also gets status 412 (durable-events README, section "Lost updates"). Write the full `throw` statement in each of the two places. Do not add a function for it.
 
    `src/commands/ChangeUserEmailHandler.js`:
 
    ```js
-   // Loads a user, calls changeEmail(), and calls save(). The user records UserEmailChanged (D-22). If
-   // another request changed the user after the end user read it, the handler throws an Error with
-   // the code PRECONDITION_FAILED (D-73).
+   // Loads a user. Then it calls changeEmail() and save() in one chain. The user records
+   // UserEmailChanged (D-22, D-138). If another request changed the user after the end user read
+   // it, the handler throws an Error with the code PRECONDITION_FAILED (D-73).
    import { ConcurrencyError } from 'durable-events';
    import UserAggregateRoot from '#/aggregates/UserAggregateRoot.js';
 
@@ -186,9 +184,8 @@ This recipe needs the result of all recipes before it in the order list. If the 
            code: 'PRECONDITION_FAILED',
          });
        }
-       user.changeEmail(email);
        try {
-         await user.save();
+         await user.changeEmail(email).save();
        } catch (error) {
          // Another request changed the user between load() and save() (D-73).
          if (error instanceof ConcurrencyError) {
@@ -365,20 +362,9 @@ This recipe needs the result of all recipes before it in the order list. If the 
     });
     ```
 
-    In the test "erases the data of a user" of [Erase personal data](erase-personal-data.md), replace the `PUT` request with this request. Without the header `If-Match`, the controller throws an Error with the code `PRECONDITION_REQUIRED` before the handler loads the user. With the header, `load()` throws an error with the code `AGGREGATE_FORGOTTEN`, and the response gets status 410 (D-43):
-
-    ```js
-    const changed = await api(
-      'PUT',
-      `/users/${userUlid}/email`,
-      { email: 'b@example.com' },
-      { 'If-Match': '"1"' },
-    );
-    ```
-
 12. Add the version to each expected result of `getUser()` in the tests. Change these tests. In each item, the first test is a test of the kit:
     - `test/read-models/UsersReadModel.test.js`: "keeps the row of the higher version" (`version: 2`), and "writes the name of a user, and keeps the name of the higher version" (`version: 3`) of [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state).
-    - `test/consumers/projections/UsersProjection.test.js`: "keeps the newer email address if an older event comes again" (`version: 2`), "keeps the newer name if the same event or an older event comes again" (`version: 3`), and "deletes the row of a forgotten user, and keeps the row of another aggregate type" (`version: 1`) of [Erase personal data](erase-personal-data.md).
+    - `test/consumers/projections/UsersProjection.test.js`: "keeps the newer email address if an older event comes again" (`version: 2`), and "keeps the newer name if the same event or an older event comes again" (`version: 3`) of [Add a column for a new state](add-a-migration.md#add-a-column-for-a-new-state).
 
     For example, in `test/consumers/projections/UsersProjection.test.js`:
 
